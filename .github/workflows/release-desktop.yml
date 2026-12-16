@@ -76,6 +76,10 @@ jobs:
             if [ "$PRERELEASE" = "true" ]; then CREATE_ARGS+=(--prerelease); fi
             gh release create "$TAG" "${CREATE_ARGS[@]}"
           fi
+          # A previous Linux upload could have attached the intermediate bare exe; keep only packaged assets.
+          if gh release view "$TAG" --json assets -q '.assets[].name' 2>/dev/null | grep -qx 'LightKey.exe'; then
+            gh release delete-asset "$TAG" LightKey.exe -y
+          fi
   windows:
     needs: prepare
     uses: ./.github/workflows/windows.yml

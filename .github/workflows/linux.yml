@@ -66,8 +66,10 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
+          pattern: LightKey-linux-*
           path: artifacts
+          merge-multiple: true
       - name: Upload to the release
-        run: gh release upload "${{ inputs.release_tag || github.ref_name }}" artifacts/*/* --clobber -R ${{ github.repository }}
+        run: gh release upload "${{ inputs.release_tag || github.ref_name }}" artifacts/*.deb artifacts/*.rpm artifacts/*.pkg.tar.zst --clobber -R ${{ github.repository }}
         env:
           GH_TOKEN: ${{ github.token }}
