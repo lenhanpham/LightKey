@@ -15,6 +15,15 @@
   <a href="https://github.com/lenhanpham/LightKey/actions/workflows/engine-rules.yml">
     <img src="https://github.com/lenhanpham/LightKey/actions/workflows/engine-rules.yml/badge.svg" alt="Build Status">
   </a>
+  <a href="https://github.com/lenhanpham/LightKey/actions/workflows/windows.yml">
+    <img src="https://github.com/lenhanpham/LightKey/actions/workflows/windows.yml/badge.svg" alt="Build Status">
+  </a>
+  <a href="https://github.com/lenhanpham/LightKey/actions/workflows/linux.yml">
+    <img src="https://github.com/lenhanpham/LightKey/actions/workflows/linux.yml/badge.svg" alt="Build Status">
+  </a>
+  <a href="https://github.com/lenhanpham/LightKey/actions/workflows/android.yml">
+    <img src="https://github.com/lenhanpham/LightKey/actions/workflows/android.yml/badge.svg" alt="Build Status">
+  </a>
 </p>
 
 
