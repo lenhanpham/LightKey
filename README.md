@@ -4,7 +4,7 @@ Vietnamese typing for macOS, Windows, Linux, iOS and Android that switches betwe
 
 LightKey was born to reduce memory use in the Windows version (13 MB reduced to 2 MB of RAM).
 
-LightKey preserves all features but maintains 1/10 memory use.
+LightKey preserves all features of ViKey but maintains 1/10 memory use.
 
 ## Features
 
