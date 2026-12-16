@@ -18,7 +18,7 @@
 </p>
 
 
-**LightKey** is Vietnamese typing keyboard for macOS, Windows, Linux, iOS and Android that switches between Vietnamese and English for you. LightKey was born to have a really optinized Vietnamse typing engine while it have most of smart and convinient features of a Vietnamese typing keyboard.
+**LightKey** is Vietnamese typing keyboard for macOS, Windows, Linux, iOS and Android that switches between Vietnamese and English for you. LightKey was born to have a really optinized Vietnamse typing engine while it has most of smart and convinient features of a Vietnamese typing keyboard.
 
 ## Features
 
