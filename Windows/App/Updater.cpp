@@ -91,9 +91,10 @@ static bool httpGet(const std::wstring& url, std::vector<unsigned char>& out, un
         if (status == 200) {
             ok = true; DWORD avail = 0;
             while (WinHttpQueryDataAvailable(r, &avail) && avail) {
+                if (avail > maxBytes || out.size() > maxBytes - avail) { ok = false; break; }
                 size_t at = out.size(); out.resize(at + avail); DWORD got = 0;
                 if (!WinHttpReadData(r, out.data() + at, avail, &got)) { ok = false; break; }
-                out.resize(at + got); if (out.size() > maxBytes) { ok = false; break; }
+                out.resize(at + got);
             }
         }
     }
@@ -225,10 +226,12 @@ void start(HWND owner) {
 }
 void checkNow(HWND owner) { _owner = owner; check(true); }
 bool installPendingAndQuit() {
-    if (_pendingPath.empty()) return false;
+    std::wstring p = prefs::getString(L"PendingUpdatePath", L"");
+    if (p.empty()) return false;
+    if (GetFileAttributesW(p.c_str()) == INVALID_FILE_ATTRIBUTES) { forgetPending(); return false; }
     std::wstring v = prefs::getString(L"PendingUpdateVersion", L"");
-    if (compareVersions(v, widen(LIGHTKEY_VERSION)) <= 0) { DeleteFileW(_pendingPath.c_str()); forgetPending(); return false; }
-    bool ok = runInstaller(_pendingPath, true);
+    if (compareVersions(v, widen(LIGHTKEY_VERSION)) <= 0) { DeleteFileW(p.c_str()); forgetPending(); return false; }
+    bool ok = runInstaller(p, true);
     forgetPending();
     return ok;
 }
@@ -238,6 +241,47 @@ bool installPendingAtLaunch() {
     if (GetFileAttributesW(p.c_str()) == INVALID_FILE_ATTRIBUTES || compareVersions(v, widen(LIGHTKEY_VERSION)) <= 0) { DeleteFileW(p.c_str()); forgetPending(); return false; }
     forgetPending();
     return runInstaller(p, true);
+}
+int runOutOfProcess(bool manual) {
+    HANDLE mtx = CreateMutexW(nullptr, TRUE, L"Local\\LightKeyUpdaterRunning");
+    if (!mtx || GetLastError() == ERROR_ALREADY_EXISTS) { if (mtx) CloseHandle(mtx); return 0; }
+    std::vector<unsigned char> xml;
+    Event ev = EvFailed;
+    if (httpGet(feedUrl(), xml, 4 << 20)) {
+        Release r; std::string s(xml.begin(), xml.end());
+        std::vector<unsigned char>().swap(xml);
+        prefs::setInt(L"LastUpdateCheck", (int)time(nullptr));
+        if (!newestInFeed(s, r) || compareVersions(r.version, widen(LIGHTKEY_VERSION)) <= 0) ev = EvUpToDate;
+        else {
+            _found = r;
+            if (manual) ev = EvAvailable;
+            else ev = download(r) ? EvDownloaded : EvFailed;
+        }
+    } else _lastError = L"Không kiểm tra được cập nhật. Kiểm tra kết nối mạng rồi thử lại.";
+    if (manual) {
+        std::wstring cur = widen(LIGHTKEY_VERSION);
+        if (ev == EvUpToDate) MessageBoxW(nullptr, (L"Bạn đang dùng bản mới nhất của LightKey (" + cur + L").").c_str(), L"LightKey", MB_OK | MB_ICONINFORMATION | MB_SETFOREGROUND);
+        else if (ev == EvFailed) MessageBoxW(nullptr, _lastError.c_str(), L"LightKey", MB_OK | MB_ICONWARNING | MB_SETFOREGROUND);
+        else if (ev == EvAvailable) {
+            std::wstring head = L"LightKey " + _found.version + L" đã có", body = L"Bạn đang dùng " + cur + L".";
+            if (!_found.notes.empty()) body += L"\n\n" + _found.notes;
+            body += L"\n\nLightKey sẽ tải về, cài đặt và tự mở lại.";
+            TASKDIALOG_BUTTON btns[] = {{IDYES, L"Cài đặt"}, {IDNO, L"Để sau"}};
+            TASKDIALOGCONFIG cfg = {sizeof(cfg)}; cfg.hInstance = GetModuleHandleW(nullptr); cfg.dwFlags = TDF_ALLOW_DIALOG_CANCELLATION | TDF_POSITION_RELATIVE_TO_WINDOW;
+            cfg.pszWindowTitle = L"LightKey"; cfg.pszMainIcon = MAKEINTRESOURCEW(IDI_APP); cfg.pszMainInstruction = head.c_str(); cfg.pszContent = body.c_str();
+            cfg.pButtons = btns; cfg.cButtons = 2; cfg.nDefaultButton = IDYES;
+            int pressed = 0; TaskDialogIndirect(&cfg, &pressed, nullptr, nullptr);
+            if (pressed == IDYES) {
+                if (!download(_found)) MessageBoxW(nullptr, _lastError.c_str(), L"LightKey", MB_OK | MB_ICONWARNING | MB_SETFOREGROUND);
+                else if (runInstaller(_pendingPath, false)) {
+                    forgetPending();
+                    if (HWND tray = FindWindowW(L"LightKeyTray", nullptr)) PostMessageW(tray, WM_CLOSE, 0, 0);
+                } else MessageBoxW(nullptr, L"Không chạy được trình cài đặt.", L"LightKey", MB_OK | MB_ICONWARNING | MB_SETFOREGROUND);
+            }
+        }
+    }
+    ReleaseMutex(mtx); CloseHandle(mtx);
+    return 0;
 }
 
 }}

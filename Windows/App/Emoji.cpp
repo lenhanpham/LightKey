@@ -12,8 +12,9 @@
 #include <dwmapi.h>
 #include <windowsx.h>
 #include <algorithm>
+#include <cstdint>
+#include <cwchar>
 #include <map>
-#include <set>
 #include <mutex>
 #include <functional>
 #pragma comment(lib, "d2d1.lib")
@@ -22,13 +23,14 @@
 
 namespace lightkey { namespace emoji {
 
-// ---- data ------------------------------------------------------------------------------------
-struct Term {   // weight: name 3, keyword 2
-    std::wstring folded; std::vector<std::wstring> words; std::set<std::wstring> exactWords; int weight;
-};
+// ---- data (compact flat string pool + streaming JSON parser: saves ~6-9 MiB vs JV AST + std::set per term) ----
+struct TermRef { uint32_t foldedOff, exactOff; uint16_t foldedLen, exactLen; uint8_t wordCount, weight; };
+static std::wstring _pool;
+static std::vector<TermRef> _terms;
+
 struct Emoji {
     std::wstring ch; int group; double version; std::wstring nameEN, nameVI; std::vector<std::wstring> skins; int popularity;
-    std::vector<Term> terms;
+    uint32_t termStart = 0; uint16_t termCount = 0;
     const std::wstring& withSkin(int tone) const { return tone > 0 && skins.size() == 5 ? skins[tone - 1] : ch; }
 };
 
@@ -50,36 +52,63 @@ static std::wstring fold(const std::wstring& s) {
     for (wchar_t c : d) { if (c >= 0x0300 && c <= 0x036F) continue; out += c == 0x0111 ? L'd' : c; }
     return out;
 }
-static Term makeTerm(const std::wstring& text, int weight) {
-    Term t; t.folded = fold(text); t.words = splitWords(t.folded); for (auto& w : splitWords(lower(text))) t.exactWords.insert(w); t.weight = weight; return t;
+static uint8_t countWords(const std::wstring& s) {
+    uint8_t n = 0; bool in = false;
+    for (wchar_t c : s) { if (c == L' ') in = false; else if (!in) { in = true; if (n < 255) n++; } }
+    return n;
+}
+static void addTerm(const std::wstring& text, uint8_t weight) {
+    std::wstring lo = lower(text);
+    std::wstring fl = fold(text);
+    uint32_t fOff = (uint32_t)_pool.size();
+    _pool.append(fl);
+    uint32_t eOff = fOff;
+    uint16_t eLen = (uint16_t)fl.size();
+    if (lo != fl) {
+        eOff = (uint32_t)_pool.size();
+        _pool.append(lo);
+        eLen = (uint16_t)lo.size();
+    }
+    _terms.push_back({fOff, eOff, (uint16_t)fl.size(), eLen, countWords(fl), weight});
 }
 
-// A small JSON reader for Emoji.json: arrays of [string, number, number, string, string, string, string, [strings], number].
-struct JV { enum T { Str, Num, Arr, Other } t = Other; std::wstring s; double n = 0; std::vector<JV> a; };
-struct JParser {
+// Streaming JSON reader for Emoji.json: reads one row at a time without retaining an intermediate AST.
+struct JStream {
     const char* p; const char* e;
     void ws() { while (p < e && (*p == ' ' || *p == '\n' || *p == '\r' || *p == '\t')) p++; }
     static void utf16(std::wstring& o, unsigned cp) { if (cp < 0x10000) o += (wchar_t)cp; else { cp -= 0x10000; o += (wchar_t)(0xD800 + (cp >> 10)); o += (wchar_t)(0xDC00 + (cp & 0x3FF)); } }
     std::wstring str() {
-        std::string raw; p++;   // opening quote
+        std::string raw;
+        if (p >= e || *p != '"') return L"";
+        p++;
         while (p < e && *p != '"') {
-            if (*p == '\\') { p++; char c = *p++;
-                if (c == 'u') { unsigned cp = (unsigned)strtoul(std::string(p, p + 4).c_str(), nullptr, 16); p += 4;
+            if (*p == '\\') { p++; if (p >= e) break; char c = *p++;
+                if (c == 'u' && p + 4 <= e) { unsigned cp = (unsigned)strtoul(std::string(p, p + 4).c_str(), nullptr, 16); p += 4;
                     if (cp >= 0xD800 && cp <= 0xDBFF && p + 6 <= e && p[0] == '\\' && p[1] == 'u') { unsigned lo = (unsigned)strtoul(std::string(p + 2, p + 6).c_str(), nullptr, 16); p += 6; cp = 0x10000 + ((cp - 0xD800) << 10) + (lo - 0xDC00); }
                     std::wstring w; utf16(w, cp); int n = WideCharToMultiByte(CP_UTF8, 0, w.c_str(), (int)w.size(), nullptr, 0, nullptr, nullptr); std::string u(n, 0); WideCharToMultiByte(CP_UTF8, 0, w.c_str(), (int)w.size(), &u[0], n, nullptr, nullptr); raw += u; }
                 else if (c == 'n') raw += '\n'; else if (c == 't') raw += '\t'; else raw += c; }
             else raw += *p++;
         }
-        p++;
+        if (p < e && *p == '"') p++;
+        if (raw.empty()) return L"";
         int n = MultiByteToWideChar(CP_UTF8, 0, raw.c_str(), (int)raw.size(), nullptr, 0); std::wstring w(n, 0); MultiByteToWideChar(CP_UTF8, 0, raw.c_str(), (int)raw.size(), &w[0], n); return w;
     }
-    JV value() {
-        ws(); JV v; if (p >= e) return v;
-        if (*p == '"') { v.t = JV::Str; v.s = str(); }
-        else if (*p == '[') { v.t = JV::Arr; p++; ws(); while (p < e && *p != ']') { v.a.push_back(value()); ws(); if (*p == ',') p++; ws(); } p++; }
-        else if ((*p >= '0' && *p <= '9') || *p == '-') { v.t = JV::Num; char* end; v.n = strtod(p, &end); p = end; }
-        else { while (p < e && *p != ',' && *p != ']' && *p != '}') p++; }   // true/false/null: skipped
-        return v;
+    void skip() {
+        ws(); if (p >= e) return;
+        if (*p == '"') { str(); return; }
+        if (*p == '[' || *p == '{') {
+            char close = (*p == '[') ? ']' : '}'; p++; ws();
+            while (p < e && *p != close) { skip(); ws(); if (p < e && (*p == ',' || *p == ':')) { p++; ws(); } }
+            if (p < e && *p == close) p++;
+            return;
+        }
+        while (p < e && *p != ',' && *p != ']' && *p != '}' && *p != ' ' && *p != '\n' && *p != '\r' && *p != '\t') p++;
+    }
+    double num() {
+        ws(); if (p >= e) return 0;
+        char* end = nullptr; double v = strtod(p, &end);
+        if (end == p) { skip(); return 0; }
+        p = end; return v;
     }
 };
 
@@ -119,23 +148,62 @@ static void loadIndex() {
     HGLOBAL h = r ? LoadResource(GetModuleHandleW(nullptr), r) : nullptr;
     const char* data = h ? (const char*)LockResource(h) : nullptr; DWORD size = r ? SizeofResource(GetModuleHandleW(nullptr), r) : 0;
     if (data && size) {
-        JParser jp{data, data + size}; JV root = jp.value();
-        GlyphCheck gc;
-        for (auto& row : root.a) {
-            if (row.t != JV::Arr || row.a.size() < 8 || row.a[0].t != JV::Str) continue;
-            Emoji e; e.ch = row.a[0].s; if (e.ch.empty()) continue;
-            if (e.ch.size() >= 2 && e.ch[0] == 0xD83C && e.ch[1] >= 0xDDE6 && e.ch[1] <= 0xDDFF) continue;   // country flags: Segoe UI Emoji draws them as two letters
-            if (e.ch.find(L"\xDB40") != std::wstring::npos) continue;   // tag sequences (England, Scotland, Wales): not in Segoe UI Emoji
-            if (!gc.drawable(e.ch)) continue;
-            e.group = (int)row.a[1].n; e.version = row.a[2].n; e.nameEN = row.a[3].s; e.nameVI = row.a[4].s;
-            for (auto& s : {e.nameEN, e.nameVI}) if (!s.empty()) e.terms.push_back(makeTerm(s, 3));
-            std::wstring kw = row.a[5].s + L" | " + row.a[6].s; size_t p = 0;
-            while (p <= kw.size()) { size_t q = kw.find(L" | ", p); std::wstring k = kw.substr(p, q == std::wstring::npos ? std::wstring::npos : q - p); if (!k.empty()) e.terms.push_back(makeTerm(k, 2)); if (q == std::wstring::npos) break; p = q + 3; }
-            // emoticons (":D", "=))", "^_^") rank like names: typing one exactly puts its emoji first (Tony)
-            if (row.a.size() > 9 && row.a[9].t == JV::Str) for (auto& t : splitWords(row.a[9].s)) e.terms.push_back(makeTerm(t, 3));
-            if (row.a[7].t == JV::Arr) for (auto& s : row.a[7].a) e.skins.push_back(s.s);
-            e.popularity = row.a.size() > 8 ? (int)row.a[8].n : 0;
-            _all.push_back(std::move(e));
+        JStream jp{data, data + size};
+        jp.ws();
+        if (jp.p < jp.e && *jp.p == '[') {
+            jp.p++; jp.ws();
+            _all.reserve(2000); _terms.reserve(24000); _pool.reserve(512 * 1024);
+            GlyphCheck gc;
+            while (jp.p < jp.e && *jp.p != ']') {
+                if (*jp.p != '[') { jp.skip(); jp.ws(); if (jp.p < jp.e && *jp.p == ',') { jp.p++; jp.ws(); } continue; }
+                jp.p++; jp.ws();
+                Emoji e{}; std::wstring kwEN, kwVI, emoticons; int col = 0; bool valid = true;
+                while (jp.p < jp.e && *jp.p != ']') {
+                    jp.ws();
+                    if (col == 0) { if (*jp.p == '"') e.ch = jp.str(); else { valid = false; jp.skip(); } }
+                    else if (col == 1) e.group = (int)jp.num();
+                    else if (col == 2) e.version = jp.num();
+                    else if (col == 3) { if (*jp.p == '"') e.nameEN = jp.str(); else jp.skip(); }
+                    else if (col == 4) { if (*jp.p == '"') e.nameVI = jp.str(); else jp.skip(); }
+                    else if (col == 5) { if (*jp.p == '"') kwEN = jp.str(); else jp.skip(); }
+                    else if (col == 6) { if (*jp.p == '"') kwVI = jp.str(); else jp.skip(); }
+                    else if (col == 7) {
+                        if (*jp.p == '[') {
+                            jp.p++; jp.ws();
+                            while (jp.p < jp.e && *jp.p != ']') { if (*jp.p == '"') e.skins.push_back(jp.str()); else jp.skip(); jp.ws(); if (jp.p < jp.e && *jp.p == ',') { jp.p++; jp.ws(); } }
+                            if (jp.p < jp.e && *jp.p == ']') jp.p++;
+                        } else jp.skip();
+                    }
+                    else if (col == 8) e.popularity = (int)jp.num();
+                    else if (col == 9) { if (*jp.p == '"') emoticons = jp.str(); else jp.skip(); }
+                    else jp.skip();
+                    col++; jp.ws(); if (jp.p < jp.e && *jp.p == ',') { jp.p++; jp.ws(); }
+                }
+                if (jp.p < jp.e && *jp.p == ']') jp.p++;
+                jp.ws(); if (jp.p < jp.e && *jp.p == ',') { jp.p++; jp.ws(); }
+                if (!valid || col < 8 || e.ch.empty()) continue;
+                if (e.ch.size() >= 2 && e.ch[0] == 0xD83C && e.ch[1] >= 0xDDE6 && e.ch[1] <= 0xDDFF) continue;   // country flags: Segoe UI Emoji draws them as two letters
+                if (e.ch.find(L"\xDB40") != std::wstring::npos) continue;   // tag sequences (England, Scotland, Wales): not in Segoe UI Emoji
+                if (!gc.drawable(e.ch)) continue;
+                e.termStart = (uint32_t)_terms.size();
+                if (!e.nameEN.empty()) addTerm(e.nameEN, 3);
+                if (!e.nameVI.empty()) addTerm(e.nameVI, 3);
+                for (const std::wstring* kws : {&kwEN, &kwVI}) {
+                    size_t p = 0;
+                    while (p <= kws->size()) {
+                        size_t q = kws->find(L" | ", p);
+                        size_t end = (q == std::wstring::npos) ? kws->size() : q;
+                        if (end > p) addTerm(kws->substr(p, end - p), 2);
+                        if (q == std::wstring::npos) break;
+                        p = q + 3;
+                    }
+                }
+                // emoticons (":D", "=))", "^_^") rank like names: typing one exactly puts its emoji first (Tony)
+                if (!emoticons.empty()) for (auto& t : splitWords(emoticons)) addTerm(t, 3);
+                e.termCount = (uint16_t)(_terms.size() - e.termStart);
+                _all.push_back(std::move(e));
+            }
+            _pool.shrink_to_fit(); _terms.shrink_to_fit(); _all.shrink_to_fit();
         }
     }
     std::map<int, std::vector<int>> gm; for (int i = 0; i < (int)_all.size(); i++) gm[_all[i].group].push_back(i);
@@ -204,22 +272,45 @@ std::wstring telexConvert(const std::wstring& s) {
 
 // ---- search (EmojiIndex.search / score) ---------------------------------------------------------
 struct QWord { std::wstring exact, folded; };
+static bool hasExactWord(const wchar_t* s, size_t len, const std::wstring& target) {
+    size_t tl = target.size(), i = 0;
+    while (i < len) {
+        while (i < len && s[i] == L' ') i++;
+        size_t a = i;
+        while (i < len && s[i] != L' ') i++;
+        if (i - a == tl && wmemcmp(s + a, target.data(), tl) == 0) return true;
+    }
+    return false;
+}
 /// Every query word must start some word of one term. A hit in the emoji's name beats one in its keywords,
 /// a whole word beats a prefix, and accents count when given.
-static int score(const std::vector<QWord>& words, const std::vector<Term>& terms) {
+static int score(const std::vector<QWord>& words, uint32_t termStart, uint16_t termCount) {
     int total = 0; std::wstring whole; for (size_t i = 0; i < words.size(); i++) { if (i) whole += L' '; whole += words[i].folded; }
+    const wchar_t* base = _pool.data();
     for (auto& w : words) {
-        int best = 0; bool accented = w.exact != w.folded;
-        for (auto& t : terms) {
+        int best = 0; bool accented = w.exact != w.folded; size_t wfLen = w.folded.size();
+        for (uint16_t ti = 0; ti < termCount; ti++) {
+            const TermRef& t = _terms[termStart + ti];
             bool name = t.weight == 3; int s = 0;
-            if (t.folded == whole) s = name ? 100 : 65;
-            else for (auto& tw : t.words) if (tw.compare(0, w.folded.size(), w.folded) == 0) {
-                s = std::max(s, tw.size() == w.folded.size() ? (name ? 70 : 55) : (name ? 45 : 30));
-                if (tw.size() == w.folded.size()) break;
+            const wchar_t* fl = base + t.foldedOff;
+            if (t.foldedLen == whole.size() && wmemcmp(fl, whole.data(), whole.size()) == 0) s = name ? 100 : 65;
+            else {
+                size_t i = 0;
+                while (i < t.foldedLen) {
+                    while (i < t.foldedLen && fl[i] == L' ') i++;
+                    size_t a = i;
+                    while (i < t.foldedLen && fl[i] != L' ') i++;
+                    size_t twLen = i - a;
+                    if (twLen >= wfLen && wmemcmp(fl + a, w.folded.data(), wfLen) == 0) {
+                        bool same = twLen == wfLen;
+                        s = std::max(s, same ? (name ? 70 : 55) : (name ? 45 : 30));
+                        if (same) break;
+                    }
+                }
             }
             if (s <= 0) continue;
-            if (t.exactWords.count(w.exact)) s += 10; else if (accented) s -= 40;
-            if (name) s += std::max(0, 6 - (int)t.words.size());
+            if (hasExactWord(base + t.exactOff, t.exactLen, w.exact)) s += 10; else if (accented) s -= 40;
+            if (name) s += std::max(0, 6 - (int)t.wordCount);
             best = std::max(best, s);
         }
         if (best <= 0) return 0;
@@ -234,7 +325,7 @@ static std::vector<int> search(const std::wstring& raw, int limit) {
     for (auto& v : variants) { std::vector<QWord> ws; for (auto& w : splitWords(v)) ws.push_back({w, fold(w)}); queries.push_back(ws); }
     struct S { int score, i; }; std::vector<S> scored;
     for (int i = 0; i < (int)_all.size(); i++) {
-        int best = 0; for (auto& ws : queries) best = std::max(best, score(ws, _all[i].terms));
+        int best = 0; for (auto& ws : queries) best = std::max(best, score(ws, _all[i].termStart, _all[i].termCount));
         if (best > 0) scored.push_back({best * 2 + _all[i].popularity, i});
     }
     std::sort(scored.begin(), scored.end(), [](const S& a, const S& b) { return a.score != b.score ? a.score > b.score : a.i < b.i; });
@@ -330,6 +421,7 @@ static ID2D1SolidColorBrush *_bText, *_bSecondary, *_bTertiary, *_bBrand, *_bBra
 static float _dpi = 96;
 static const D2D1_COLOR_F BRAND = D2D1::ColorF(0x4F46E5);
 static const UINT TIMER_CARET = 1;
+static const UINT TIMER_UNLOAD = 2;
 
 static IDWriteTextFormat* fmt(const wchar_t* face, float size, DWRITE_FONT_WEIGHT w = DWRITE_FONT_WEIGHT_NORMAL, bool center = false) {
     IDWriteTextFormat* f = nullptr; _dw->CreateTextFormat(face, nullptr, w, DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL, size, L"", &f);
@@ -441,7 +533,8 @@ static void paint() {
 
 static void choose(const Emoji* e) {
     if (!e) return;
-    std::wstring t = e->withSkin(_tone); usageRecord(e->ch);
+    std::wstring t = e->withSkin(_tone), ch = e->ch;   // copy before close() so index teardown is always safe
+    usageRecord(ch);
     close();
     core::insertText(t);
 }
@@ -481,6 +574,7 @@ static void onKey(DWORD vk, unsigned flags) {   // from the keyboard hook (WM_AP
     }
     if (_win) InvalidateRect(_win, nullptr, FALSE);
 }
+static void unloadIndex();
 static LRESULT CALLBACK proc(HWND h, UINT m, WPARAM w, LPARAM l) {
     switch (m) {
     case WM_PAINT: { PAINTSTRUCT ps; BeginPaint(h, &ps); paint(); EndPaint(h, &ps); return 0; }
@@ -489,7 +583,10 @@ static LRESULT CALLBACK proc(HWND h, UINT m, WPARAM w, LPARAM l) {
     case WM_APP + 10: onKey((DWORD)w, (unsigned)l); return 0;
     case WM_APP + 11: close(); return 0;
     case WM_APP + 12: if (w >= 0x20) { typeText(std::wstring(1, (wchar_t)w)); InvalidateRect(h, nullptr, FALSE); } return 0;
-    case WM_TIMER: if (w == TIMER_CARET) { _caret = !_caret; InvalidateRect(h, nullptr, FALSE); } return 0;
+    case WM_TIMER:
+        if (w == TIMER_CARET) { _caret = !_caret; InvalidateRect(h, nullptr, FALSE); }
+        else if (w == TIMER_UNLOAD) { KillTimer(h, TIMER_UNLOAD); if (!_open) unloadIndex(); }
+        return 0;
     case WM_MOUSEMOVE: {   // hover selects only when the mouse really moved (not when the grid scrolled under it)
         POINT p; GetCursorPos(&p); if (p.x == _lastMouse.x && p.y == _lastMouse.y) return 0; _lastMouse = p;
         int i = cellAt(GET_X_LPARAM(l), GET_Y_LPARAM(l)); if (i >= 0 && i != _selected) { _selected = i; InvalidateRect(h, nullptr, FALSE); }
@@ -518,7 +615,6 @@ static void prepare() {
 void install(HINSTANCE inst) {
     _inst = inst;   // the index and popup are built on first open (the picker is off by default)
 }
-static void unloadIndex();
 void settingsChanged() { if (!prefs::getInt(L"EmojiPicker", 0)) unloadIndex(); }
 bool isOpen() { return _open; }
 void toggle() { _open ? close() : open(); }
@@ -532,15 +628,21 @@ void open() {
     dropGraphics();
     SetWindowPos(_win, HWND_TOPMOST, x, y, w, hgt, SWP_NOACTIVATE | SWP_SHOWWINDOW);
     core::setEmojiPickerOpen(true, _win); _open = true; _caret = true;
+    KillTimer(_win, TIMER_UNLOAD);
     SetTimer(_win, TIMER_CARET, 530, nullptr);
     InvalidateRect(_win, nullptr, FALSE);
 }
 void close() {
     if (!_open) return;
     _open = false; core::setEmojiPickerOpen(false, nullptr);
-    if (_win) { KillTimer(_win, TIMER_CARET); ShowWindow(_win, SW_HIDE); }
+    if (_win) {
+        KillTimer(_win, TIMER_CARET);
+        ShowWindow(_win, SW_HIDE);
+        dropGraphics();   // release DXGI/D2D swapchain immediately while hidden
+        SetTimer(_win, TIMER_UNLOAD, 30000, nullptr);   // free index + factories if another window keeps --ui alive
+    }
 }
-/// The picker is turned off: close it and give back the index, the popup window and its Direct2D/DirectWrite objects.
+/// The picker is turned off or idle: close it and give back the index, the popup window and its Direct2D/DirectWrite objects.
 static void unloadIndex() {
     if (_open) close();
     if (_win) DestroyWindow(_win);   // WM_DESTROY sets _win = nullptr and releases the graphics
@@ -548,10 +650,12 @@ static void unloadIndex() {
     std::lock_guard<std::mutex> g(_loadMutex);
     if (_loaded || !_all.empty() || !_groups.empty()) {
         std::vector<Emoji>().swap(_all);
+        std::vector<TermRef>().swap(_terms);
+        std::wstring().swap(_pool);
         std::vector<std::pair<int, std::vector<int>>>().swap(_groups);
         _loaded = false;
     }
-    _raw.clear(); _results.clear(); _visible.clear(); _recents.clear(); _rows.clear();
+    std::wstring().swap(_raw); std::vector<int>().swap(_results); std::vector<int>().swap(_visible); std::vector<int>().swap(_recents); std::vector<Row>().swap(_rows);
     _allSelected = false; _selected = 0; _scrollY = 0; _contentH = 0;
 }
 void languageChanged(int lang) { if (_vietnamese != (lang == 1)) { _vietnamese = lang == 1; if (_open) { doSearch(); InvalidateRect(_win, nullptr, FALSE); } } }

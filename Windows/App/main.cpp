@@ -2,6 +2,7 @@
 #include <windows.h>
 #include <shellapi.h>
 #include <string>
+#include <ctime>
 #include <windowsx.h>
 #include "Core.h"
 #include "Prefs.h"
@@ -25,11 +26,36 @@ static const UINT WM_LIGHTKEY_RELOAD = WM_APP + 7;    // tests: a setting change
 static const UINT WM_TASKBARCREATED = RegisterWindowMessageW(L"TaskbarCreated");   // Explorer (re)started: the tray is empty
 static const UINT TIMER_FLUSH = 1;
 static const UINT TIMER_TRIM = 2;
+static const UINT TIMER_UPDATE_STARTUP = 3;
+static const UINT TIMER_UPDATE_HOURLY = 4;
 enum { UI_SETTINGS = 1, UI_FIRSTRUN = 2, UI_ABOUT = 3, UI_GUIDE = 4, UI_LOG = 5, UI_EMOJI = 6 };
 enum { ID_VIET = 100, ID_ENG, ID_SETTINGS, ID_AUTOSWITCH, ID_UPDATE, ID_LOGTOGGLE, ID_LOG, ID_ABOUT, ID_QUIT, ID_FEEDBACK, ID_GUIDE, ID_AUTOSWITCH_APP };
 
 static void trimWorkingSet() {
     SetProcessWorkingSetSize(GetCurrentProcess(), (SIZE_T)-1, (SIZE_T)-1);
+}
+
+static void launchChildArgs(const wchar_t* args) {
+    wchar_t exe[MAX_PATH] = {0};
+    if (!GetModuleFileNameW(nullptr, exe, MAX_PATH)) return;
+    std::wstring cmd = L"\"" + std::wstring(exe) + L"\" " + args;
+    STARTUPINFOW si = {sizeof(si)};
+    PROCESS_INFORMATION pi = {};
+    if (CreateProcessW(exe, &cmd[0], nullptr, nullptr, FALSE, 0, nullptr, nullptr, &si, &pi)) {
+        CloseHandle(pi.hThread);
+        CloseHandle(pi.hProcess);
+    }
+}
+
+/// Runs update checks in a short-lived child process so WinHTTP/TLS DLLs are never loaded into LightKeyTray.
+static void launchUpdater(bool manual) {
+    launchChildArgs(manual ? L"--update-manual" : L"--update-check");
+}
+
+static void checkDailyUpdateDue() {
+    if (!lightkey::prefs::getInt(L"AutoUpdate", 1)) return;
+    int last = lightkey::prefs::getInt(L"LastUpdateCheck", 0);
+    if (time(nullptr) - last >= 24 * 3600) launchUpdater(false);
 }
 
 static const wchar_t* uiModeArg(int mode) {
@@ -117,23 +143,27 @@ static HICON _iconV, _iconE;
 static HICON makeIcon(wchar_t letter, bool dark) {
     const int S = 32;
     HDC dc = CreateCompatibleDC(nullptr);
+    if (!dc) return nullptr;
     BITMAPINFO bi = {}; bi.bmiHeader.biSize = sizeof(bi.bmiHeader); bi.bmiHeader.biWidth = S; bi.bmiHeader.biHeight = -S; bi.bmiHeader.biPlanes = 1; bi.bmiHeader.biBitCount = 32;
     void* bits = nullptr; HBITMAP color = CreateDIBSection(dc, &bi, DIB_RGB_COLORS, &bits, nullptr, 0);
-    HGDIOBJ old = SelectObject(dc, color);
+    if (!color || !bits) { if (color) DeleteObject(color); DeleteDC(dc); return nullptr; }
+    HGDIOBJ oldBmp = SelectObject(dc, color);
     DWORD* px = (DWORD*)bits; for (int i = 0; i < S * S; i++) px[i] = 0;
     COLORREF fg = dark ? RGB(255, 255, 255) : RGB(0, 0, 0);
     HBRUSH b = CreateSolidBrush(fg); HPEN p = CreatePen(PS_NULL, 0, 0);
-    SelectObject(dc, b); SelectObject(dc, p);
+    HGDIOBJ oldBrush = SelectObject(dc, b); HGDIOBJ oldPen = SelectObject(dc, p);
     RoundRect(dc, 2, 3, S - 2, S - 3, 10, 10);
     HFONT f = CreateFontW(-22, 0, 0, 0, FW_BOLD, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, L"Segoe UI");
-    SelectObject(dc, f); SetBkMode(dc, TRANSPARENT); SetTextColor(dc, RGB(1, 2, 3));
+    HGDIOBJ oldFont = SelectObject(dc, f); SetBkMode(dc, TRANSPARENT); SetTextColor(dc, RGB(1, 2, 3));
     RECT r = {0, 1, S, S}; DrawTextW(dc, &letter, 1, &r, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
     // punch the letter out: pixels drawn in the marker color become transparent; the rest opaque
     for (int i = 0; i < S * S; i++) { DWORD c = px[i] & 0xFFFFFF; if (c == 0x030201) px[i] = 0; else if (c != 0) px[i] |= 0xFF000000; else px[i] = 0; }
-    SelectObject(dc, old); DeleteObject(f); DeleteObject(b); DeleteObject(p); DeleteDC(dc);
+    // Restore every GDI object before deleting so DeleteObject succeeds (no GDI handle leaks on theme changes)
+    SelectObject(dc, oldFont); SelectObject(dc, oldBrush); SelectObject(dc, oldPen); SelectObject(dc, oldBmp);
+    DeleteObject(f); DeleteObject(b); DeleteObject(p); DeleteDC(dc);
     HBITMAP mask = CreateBitmap(S, S, 1, 1, nullptr);
     ICONINFO ii = {TRUE, 0, 0, mask, color}; HICON h = CreateIconIndirect(&ii);
-    DeleteObject(mask); DeleteObject(color); return h;
+    if (mask) DeleteObject(mask); DeleteObject(color); return h;
 }
 static bool darkTaskbar() {
     HKEY h; DWORD v = 1, s = sizeof(v);
@@ -192,7 +222,7 @@ static LRESULT CALLBACK wndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
         case ID_AUTOSWITCH: toggle(L"AutoSwitchByTyping", 1); break;
         case ID_AUTOSWITCH_APP: core::setAutoSwitchForFrontApp(!core::autoSwitchForFrontApp()); break;
         case ID_SETTINGS: launchUiHelper(UI_SETTINGS); break;
-        case ID_UPDATE: updater::checkNow(h); break;
+        case ID_UPDATE: launchUpdater(true); break;
         case ID_ABOUT: launchUiHelper(UI_ABOUT); break;
         case ID_FEEDBACK: ShellExecuteW(nullptr, L"open", L"https://lightkey.app/feedback?platform=windows&v=" LIGHTKEY_VERSION_W, nullptr, nullptr, SW_SHOWNORMAL); break;
         case ID_GUIDE: launchUiHelper(UI_GUIDE); break;
@@ -213,7 +243,9 @@ static LRESULT CALLBACK wndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
     case core::WM_LIGHTKEY_EMOJI_STATE: core::setEmojiPickerOpen(wp != 0, (HWND)lp); return 0;
     case WM_COPYDATA: {
         const COPYDATASTRUCT* cds = (const COPYDATASTRUCT*)lp;
-        if (cds && cds->dwData == core::COPYDATA_INSERT_TEXT && cds->lpData && cds->cbData > 0) {
+        static const DWORD kMaxCopyDataBytes = 256 * sizeof(wchar_t);   // emoji / short text insertion only
+        if (cds && cds->dwData == core::COPYDATA_INSERT_TEXT && cds->lpData &&
+            cds->cbData > 0 && cds->cbData <= kMaxCopyDataBytes && (cds->cbData % sizeof(wchar_t)) == 0) {
             std::wstring text((const wchar_t*)cds->lpData, cds->cbData / sizeof(wchar_t));
             core::insertText(text);
             return 1;
@@ -224,6 +256,8 @@ static LRESULT CALLBACK wndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
     case WM_TIMER:
         if (wp == TIMER_FLUSH) core::flushTypingLog();
         else if (wp == TIMER_TRIM) { KillTimer(h, TIMER_TRIM); trimWorkingSet(); }
+        else if (wp == TIMER_UPDATE_STARTUP) { KillTimer(h, TIMER_UPDATE_STARTUP); checkDailyUpdateDue(); }
+        else if (wp == TIMER_UPDATE_HOURLY) checkDailyUpdateDue();
         return 0;
     case site::WM_SITE: { HWND w; std::wstring host = site::lastHost(&w); if (w == GetForegroundWindow()) core::onSiteChanged(host); return 0; }
     case WM_SETTINGCHANGE: {
@@ -238,6 +272,9 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR cmdLine, int) {
     lightkey::crash::install();           // a crash leaves a text report (no typed text) for the next launch
     lightkey::crash::selfTestIfAsked();   // hidden: --crash-self-test
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+    // Out-of-process updater child (--update-check / --update-manual): keeps WinHTTP/TLS out of LightKeyTray
+    if (cmdLine && wcsstr(cmdLine, L"--update-manual")) return lightkey::updater::runOutOfProcess(true);
+    if (cmdLine && wcsstr(cmdLine, L"--update-check")) return lightkey::updater::runOutOfProcess(false);
     // Out-of-process UI helper mode (--ui <mode>): runs only the requested UI window(s) and exits on close
     if (cmdLine && wcsstr(cmdLine, L"--ui")) {
         int mode = UI_SETTINGS;
@@ -276,7 +313,8 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR cmdLine, int) {
     if (!lightkey::prefs::has(L"FirstRunDone")) launchUiHelper(UI_FIRSTRUN);
     SetTimer(_hwnd, TIMER_FLUSH, 10000, nullptr);
     SetTimer(_hwnd, TIMER_TRIM, 5000, nullptr);
-    lightkey::updater::start(_hwnd);
+    SetTimer(_hwnd, TIMER_UPDATE_STARTUP, 20000, nullptr);
+    SetTimer(_hwnd, TIMER_UPDATE_HOURLY, 60 * 60 * 1000, nullptr);
     lightkey::crash::checkAtLaunch();   // after a crash: ask to send the report (on its own thread)
     lightkey::site::start(_hwnd);   // per-website memory and password fields, read off the hook thread
     MSG msg; while (GetMessageW(&msg, nullptr, 0, 0)) { TranslateMessage(&msg); DispatchMessageW(&msg); }

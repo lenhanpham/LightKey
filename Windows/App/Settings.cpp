@@ -724,6 +724,8 @@ static LRESULT CALLBACK mainProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
     case WM_CLOSE: DestroyWindow(h); return 0;
     case WM_DESTROY:
         if (_tooltip) DestroyWindow(_tooltip);
+        _exclGeneration++;
+        freeExclApps(_exclApps);
         _win = nullptr; _seg = nullptr; _hint = nullptr; _tabs = nullptr; _exclNote = nullptr; _tooltip = nullptr; _scroll = 0; _addMenuPending = false;
         _ctl.clear(); _groups.clear(); _titles.clear(); _seps.clear(); _exclIcons.clear(); _exclShown.clear(); _tipTexts.clear(); return 0;
     }

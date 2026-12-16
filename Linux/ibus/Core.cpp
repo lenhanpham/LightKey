@@ -27,7 +27,6 @@ static Uint16 _keycode = 0;
 static std::function<void(int)> _observer;
 static std::string _frontApp = "UnknownApp";
 static int _languageTemp = 0;
-static std::vector<Byte> savedSmartSwitchKeyData;
 
 static Uint32 _enKeys[MAX_BUFF]; static int _enCount = 0; static bool _enValid = true, _enAfterShortcut = false, _enAfterDouble = false;
 // ← then → back to the same spot inside a word: the English word is still the one being typed (D51)
@@ -78,8 +77,9 @@ static void TLWrite(std::string fields) {
     if (!vTypingLogEnabled) return;
     std::string line = "{" + fields + ",\"t\":\"" + TLTime() + "\",\"app\":\"" + jsonEscape(_tlApp) + "\"}\n";
     // no file write here (this runs in the IBus key callback): the 10 s flush timer writes it, and a few seconds of
-    // typing is a few KB
-    std::lock_guard<std::mutex> g(_tlMutex); _tlPending += line;
+    // typing is a few KB; cap at 256 KiB in case disk writes fail repeatedly
+    std::lock_guard<std::mutex> g(_tlMutex);
+    if (_tlPending.size() + line.size() <= 256 * 1024) _tlPending += line;
 }
 static const char* TLLang(int lang) { return lang ? "vi" : "en"; }
 static void TLEndWord(const std::string& reason) {
@@ -125,7 +125,11 @@ int autoSwitchForFrontApp() { return _appAuto; }
 
 // ---- Per-app memory ----------------------------------------------------------------------------
 std::string frontApp() { return _frontApp; }
-static void saveSmartSwitchKeyData() { getSmartSwitchKeySaveData(savedSmartSwitchKeyData); prefs::setBinary("smartSwitchKey", savedSmartSwitchKeyData.data(), savedSmartSwitchKeyData.size()); }
+static void saveSmartSwitchKeyData() {
+    std::vector<Byte> buf;
+    getSmartSwitchKeySaveData(buf);
+    prefs::setBinary("smartSwitchKey", buf.data(), buf.size());
+}
 static void VKLanguageChanged(bool rememberForContext) {
     // no language memory inside an excluded app (it would apply after un-excluding it)
     if (rememberForContext && vUseSmartSwitchKey && !_frontExcluded) { setAppInputMethodStatus(_frontApp, vLanguage); saveSmartSwitchKeyData(); }

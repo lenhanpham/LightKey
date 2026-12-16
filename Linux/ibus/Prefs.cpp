@@ -13,7 +13,7 @@ static std::map<std::string, std::string> _v;   // settings.json: raw JSON value
 static std::map<std::string, std::string> _st;  // stats.json (TLStat_* counters): written only by the engine
 static bool isStat(const char* k) { return strncmp(k, "TLStat_", 7) == 0; }
 static std::string statsPath() { return dataDir() + "/stats.json"; }
-static bool _loaded = false; static std::mutex _m;
+static bool _loaded = false; static bool _statsLoaded = false; static std::mutex _m;
 static std::string env(const char* n, const std::string& d) { const char* e = getenv(n); return e && *e ? e : d; }
 std::string configDir() { return env("XDG_CONFIG_HOME", env("HOME", "/tmp") + "/.config") + "/lightkey"; }
 std::string dataDir() { return env("XDG_DATA_HOME", env("HOME", "/tmp") + "/.local/share") + "/lightkey"; }
@@ -43,7 +43,8 @@ static std::string unjstr(const std::string& t) {   // t includes the quotes
     return o;
 }
 static void loadInto(std::map<std::string, std::string>& _v, const std::string& path);
-static void load() { _loaded = true; loadInto(_v, settingsPath()); loadInto(_st, statsPath()); }
+static void load() { _loaded = true; loadInto(_v, settingsPath()); }
+static void ensureStats() { if (!_statsLoaded) { _statsLoaded = true; loadInto(_st, statsPath()); } }
 static void loadInto(std::map<std::string, std::string>& _v, const std::string& path) {
     std::ifstream f(path); if (!f) { _v.clear(); return; }
     std::stringstream ss; ss << f.rdbuf(); std::string s = ss.str();
@@ -78,16 +79,16 @@ void sendCommand(const std::string& cmd) { mkdirp(configDir()); std::string tmp 
 static bool saveStats() { mkdirp(dataDir()); return saveMap(_st, statsPath()); }
 // a counter goes up on every word typed: written by flushStats() on the engine's flush timer, not in the key callback
 static bool _statsDirty = false;
-void clearStats() { std::lock_guard<std::mutex> g(_m); if (!_loaded) load(); _st.clear(); _statsDirty = !saveStats(); }
+void clearStats() { std::lock_guard<std::mutex> g(_m); _statsLoaded = true; _st.clear(); _statsDirty = !saveStats(); }
 void flushStats() { std::lock_guard<std::mutex> g(_m); if (_statsDirty && saveStats()) _statsDirty = false; }   // a failed write is retried on the next flush
 /// Before changing a key: re-read the file, so another writer's keys survive.
-static std::map<std::string, std::string>& mapFor(const char* key, bool forWrite) { if (isStat(key)) return _st; if (forWrite) loadInto(_v, settingsPath()); return _v; }
+static std::map<std::string, std::string>& mapFor(const char* key, bool forWrite) { if (isStat(key)) { ensureStats(); return _st; } if (forWrite) loadInto(_v, settingsPath()); return _v; }
 static void ensure() { if (!_loaded) load(); }
 void reload() {   // after a change from the settings app or the panel menu
     std::lock_guard<std::mutex> g(_m);
     _loaded = true;
     loadInto(_v, settingsPath());
-    if (!_statsDirty) loadInto(_st, statsPath());   // counters not written yet stay until flushStats() writes them
+    if (_statsLoaded && !_statsDirty) loadInto(_st, statsPath());   // counters not written yet stay until flushStats() writes them
 }
 int getInt(const char* key, int fallback) { std::lock_guard<std::mutex> g(_m); ensure(); auto& m = mapFor(key, false); auto it = m.find(key); if (it == m.end() || it->second.empty() || it->second[0] == '"') return fallback; return atoi(it->second.c_str()); }
 void setInt(const char* key, int value) { std::lock_guard<std::mutex> g(_m); ensure(); auto& m = mapFor(key, true); m[key] = std::to_string(value); if (isStat(key)) _statsDirty = true; else save(); }
@@ -107,5 +108,5 @@ void setBinary(const char* key, const unsigned char* d, size_t n) {
 }
 bool has(const char* key) { std::lock_guard<std::mutex> g(_m); ensure(); return mapFor(key, false).count(key) != 0; }
 void remove(const char* key) { std::lock_guard<std::mutex> g(_m); ensure(); auto& m = mapFor(key, true); if (m.erase(key)) { if (isStat(key)) _statsDirty = !saveStats(); else save(); } }
-std::vector<std::string> keys() { std::lock_guard<std::mutex> g(_m); ensure(); std::vector<std::string> k; for (auto& kv : _v) k.push_back(kv.first); for (auto& kv : _st) k.push_back(kv.first); return k; }
+std::vector<std::string> keys() { std::lock_guard<std::mutex> g(_m); ensure(); ensureStats(); std::vector<std::string> k; for (auto& kv : _v) k.push_back(kv.first); for (auto& kv : _st) k.push_back(kv.first); return k; }
 }}

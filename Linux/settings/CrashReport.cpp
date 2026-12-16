@@ -32,7 +32,11 @@ static void logLine(const std::string& s) {
 /// Upload one report (blocking, curl). Returns the server's answer ({"ok":true,"id":N}) or "" on failure.
 static std::string sendReport(const std::string& path) {
     std::ifstream f(path, std::ios::binary); if (!f) return "";
-    std::stringstream ss; ss << f.rdbuf(); std::string text = ss.str().substr(0, 1900000);
+    // Read at most 1.9 MB directly instead of loading an arbitrarily large file first
+    static const size_t kMaxReportBytes = 1900000;
+    std::string text(kMaxReportBytes, '\0');
+    f.read(&text[0], (std::streamsize)kMaxReportBytes);
+    text.resize((size_t)f.gcount());
     std::string home = g_get_home_dir(); if (home.size() > 1) for (size_t p = 0; (p = text.find(home, p)) != std::string::npos; ) { text.replace(p, home.size(), "~"); p += 1; }
     gchar* tmpDir = g_dir_make_tmp("lightkey-crash-XXXXXX", nullptr); if (!tmpDir) return "";
     std::string name = path.substr(path.rfind('/') + 1), tmp = std::string(tmpDir) + "/" + name;

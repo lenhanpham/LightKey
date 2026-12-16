@@ -5,12 +5,11 @@
 //  Created by Tuyen on 1/18/19.
 //  Copyright © 2019 Tuyen Mai. All rights reserved.
 //
-#include <iostream>
 #include <algorithm>
 #include "Engine.h"
 #include <string.h>
 #include <cmath>
-#include <list>
+#include <memory>
 #include "AutoSwitchData.h"
 #include "EnglishFormsData.h"
 #include "BigramData.h"
@@ -18,13 +17,18 @@
 #include <unordered_map>
 #include <cstdio>
 
-static vector<Uint8> _charKeyCode = {
+static constexpr Uint8 _charKeyCode[] = {
     KEY_BACKQUOTE, KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9, KEY_0, KEY_MINUS, KEY_EQUALS,
     KEY_LEFT_BRACKET, KEY_RIGHT_BRACKET, KEY_BACK_SLASH,
     KEY_SEMICOLON, KEY_QUOTE, KEY_COMMA, KEY_DOT, KEY_SLASH
 };
 
-static vector<Uint8> _breakCode = {
+static bool isCharKeyCode(Uint16 k) {
+    for (Uint8 c : _charKeyCode) if (c == k) return true;
+    return false;
+}
+
+static constexpr Uint8 _breakCode[] = {
     KEY_ESC, KEY_TAB, KEY_ENTER, KEY_RETURN, KEY_LEFT, KEY_RIGHT, KEY_DOWN, KEY_UP, KEY_COMMA, KEY_DOT,
     KEY_SLASH, KEY_SEMICOLON, KEY_QUOTE, KEY_BACK_SLASH, KEY_MINUS, KEY_EQUALS, KEY_BACKQUOTE, KEY_TAB
     // The engine always uses the macOS key codes (platforms/mac.h); every platform layer maps its own
@@ -72,11 +76,122 @@ vKeyHookState HookState;
  * bit 24: is standalone key? (w, [, ])
  * bit 25: is character code or keyboard code; 1: character code; 0: keycode
  */
+// Bounded 256-key ring buffer (1 KiB max) for long-word overflow and punctuation runs.
+// Lazily allocated and O(1)-swappable so scratch replays (asReplay) allocate 0 bytes.
+struct KeyRing256 {
+    static constexpr int kCap = 256;
+    Uint32 d[kCap];
+    int head = 0, len = 0;
+};
+struct BoundedKeys {
+    std::unique_ptr<KeyRing256> b;
+    void clear() { if (b) { b->head = 0; b->len = 0; } }
+    bool empty() const { return !b || b->len == 0; }
+    int size() const { return b ? b->len : 0; }
+    // Returns true if the oldest key had to be evicted (caller should drop older history).
+    bool push_back(Uint32 v) {
+        if (!b) b = std::make_unique<KeyRing256>();
+        bool evicted = false;
+        if (b->len == KeyRing256::kCap) {
+            b->d[b->head] = v;
+            b->head = (b->head + 1) % KeyRing256::kCap;
+            evicted = true;
+        } else {
+            b->d[(b->head + b->len) % KeyRing256::kCap] = v;
+            b->len++;
+        }
+        return evicted;
+    }
+    Uint32 back() const { return b->d[(b->head + b->len - 1) % KeyRing256::kCap]; }
+    void pop_back() { if (b && b->len > 0) b->len--; }
+    Uint32 operator[](int idx) const { return b->d[(b->head + idx) % KeyRing256::kCap]; }
+    void assign(const Uint32* src, int n) {
+        if (n <= 0) { clear(); return; }
+        if (!b) b = std::make_unique<KeyRing256>();
+        if (n > KeyRing256::kCap) { src += (n - KeyRing256::kCap); n = KeyRing256::kCap; }
+        memcpy(b->d, src, n * sizeof(Uint32));
+        b->head = 0; b->len = n;
+    }
+    void swap(BoundedKeys& o) { b.swap(o.b); }
+};
+
+// Bounded ring buffer for typing history (~18 KiB fixed cap, zero per-word heap allocations).
+// Replaces unbounded std::list<std::vector<Uint32>>; space runs are stored as a count.
+struct TypingHistory {
+    static constexpr int kMaxEntries = 256;
+    static constexpr int kPoolCap = 4096;   // 16 KiB of Uint32 key data
+    enum Kind : Uint8 { Word = 0, Space = 1, Special = 2 };
+    struct Entry { Kind kind; Uint16 len; Uint16 pos; };
+    Entry entries[kMaxEntries];
+    Uint32 pool[kPoolCap];
+    int head = 0, count = 0;
+    int poolHead = 0, poolUsed = 0;
+
+    void clear() { head = count = poolHead = poolUsed = 0; }
+    void evictOldest() {
+        if (count == 0) return;
+        const Entry& e = entries[head];
+        if (e.kind != Space) {
+            poolHead = (poolHead + e.len) % kPoolCap;
+            poolUsed -= e.len;
+        }
+        head = (head + 1) % kMaxEntries;
+        count--;
+    }
+    void pushSpace(int spaceCount) {
+        if (spaceCount <= 0) return;
+        if (spaceCount > 0xFFFF) spaceCount = 0xFFFF;
+        if (count == kMaxEntries) evictOldest();
+        int tail = (head + count) % kMaxEntries;
+        entries[tail] = {Space, (Uint16)spaceCount, 0};
+        count++;
+    }
+    void pushKeys(Kind kind, const Uint32* data, int len) {
+        if (len <= 0) return;
+        if (len > kPoolCap) { data += (len - kPoolCap); len = kPoolCap; }
+        while (count == kMaxEntries || poolUsed + len > kPoolCap) evictOldest();
+        int tail = (head + count) % kMaxEntries;
+        int pos = (poolHead + poolUsed) % kPoolCap;
+        entries[tail] = {kind, (Uint16)len, (Uint16)pos};
+        int first = kPoolCap - pos;
+        if (first > len) first = len;
+        memcpy(pool + pos, data, first * sizeof(Uint32));
+        if (len > first) memcpy(pool, data + first, (len - first) * sizeof(Uint32));
+        poolUsed += len;
+        count++;
+    }
+    bool popBack(Kind& kind, Uint32* out, int outCap, int& outLen) {
+        if (count == 0) return false;
+        int tail = (head + count - 1) % kMaxEntries;
+        Entry e = entries[tail];
+        count--;
+        kind = e.kind;
+        if (e.kind == Space) { outLen = e.len; return true; }
+        poolUsed -= e.len;
+        int take = e.len < outCap ? e.len : outCap;
+        int skip = e.len - take;
+        int pos = (e.pos + skip) % kPoolCap;
+        int first = kPoolCap - pos;
+        if (first > take) first = take;
+        memcpy(out, pool + pos, first * sizeof(Uint32));
+        if (take > first) memcpy(out + first, pool, (take - first) * sizeof(Uint32));
+        outLen = take;
+        return true;
+    }
+};
+struct BoundedHistory {
+    std::unique_ptr<TypingHistory> h;
+    void clear() { if (h) h->clear(); }
+    void pushSpace(int n) { if (n <= 0) return; if (!h) h = std::make_unique<TypingHistory>(); h->pushSpace(n); }
+    void pushKeys(TypingHistory::Kind kind, const Uint32* data, int len) { if (len <= 0) return; if (!h) h = std::make_unique<TypingHistory>(); h->pushKeys(kind, data, len); }
+    bool popBack(TypingHistory::Kind& kind, Uint32* out, int outCap, int& outLen) { return h ? h->popBack(kind, out, outCap, outLen) : false; }
+    void swap(BoundedHistory& o) { h.swap(o.h); }
+};
+
 static Uint32 TypingWord[MAX_BUFF];
 static Byte _index = 0;
-static vector<Uint32> _longWordHelper; //save the word when _index >= MAX_BUFF
-static list<vector<Uint32>> _typingStates; //Aug 28th, 2019: typing helper, save long state of Typing word, can go back and modify the word
-vector<Uint32> _typingStatesData;
+static BoundedKeys _longWordHelper; //save the word when _index >= MAX_BUFF (bounded to 256)
+static BoundedHistory _typingStates; //bounded ring buffer of recent words, spaces, and punctuation
 
 /**
  * Use for restore key if invalid word
@@ -113,29 +228,32 @@ static bool isCheckedGrammar;
 static bool _isCaps = false;
 static int _spaceCount = 0; //add: July 30th, 2019
 static bool _isCharKeyCode;
-static vector<Uint32> _specialChar;
+static BoundedKeys _specialChar;
 static bool _useSpellCheckingBefore;
 
 //function prototype
 void findAndCalculateVowel(const bool& forGrammar=false);
 void insertMark(const Uint32& markMask, const bool& canModifyFlag=true);
 
-static std::wstring_convert<std::codecvt_utf8_utf16<wchar_t>> converter;
+static std::wstring_convert<std::codecvt_utf8_utf16<wchar_t>>& utfConverter() {
+    static std::wstring_convert<std::codecvt_utf8_utf16<wchar_t>> converter;
+    return converter;
+}
 wstring utf8ToWideString(const string& str) {
-    return converter.from_bytes(str.c_str());
+    return utfConverter().from_bytes(str.c_str());
 }
 
 string wideStringToUtf8(const wstring& str) {
-    return converter.to_bytes(str.c_str());
+    return utfConverter().to_bytes(str.c_str());
 }
 
 void* vKeyInit() {
     _index = 0;
     _stateIndex = 0;
     _useSpellCheckingBefore = vCheckSpelling;
-    _typingStatesData.clear();
     _typingStates.clear();
     _longWordHelper.clear();
+    _specialChar.clear();
     return &HookState;
 }
 
@@ -144,7 +262,7 @@ bool isWordBreak(const vKeyEvent& event, const vKeyEventState& state, const Uint
         return true;
     if (vTelexStyle != 0 && (data == KEY_LEFT_BRACKET || data == KEY_RIGHT_BRACKET))   //Simple Telex: brackets are punctuation (D56)
         return true;
-    for (i = 0; i < _breakCode.size(); i++) {
+    for (i = 0; i < (int)sizeof(_breakCode); i++) {
         if (_breakCode[i] == data) {
             return true;
         }
@@ -385,7 +503,7 @@ void checkGrammar(const int& deltaBackSpace) {
 
 void insertKey(const Uint16& keyCode, const bool& isCaps, const bool& isCheckSpelling=true) {
     if (_index >= MAX_BUFF) {
-        _longWordHelper.push_back(TypingWord[0]); //save long word
+        if (_longWordHelper.push_back(TypingWord[0])) _typingStates.clear(); //evicted prefix: don't reopen older words across gap
         //left shift
         for (iii = 0; iii < MAX_BUFF - 1; iii++) {
             TypingWord[iii] = TypingWord[iii + 1];
@@ -451,72 +569,71 @@ void insertState(const Uint16& keyCode, const bool& isCaps) {
 static bool wordFitsBuffer() { return !_statesLost && _index < MAX_BUFF; }
 
 void saveWord() {
-    //save word history
-    {
-        if (_index > 0) {
-            if (_longWordHelper.size() > 0) { //save long word first
-                _typingStatesData.clear();
-                for (i = 0; i < _longWordHelper.size(); i++) {
-                    if (i != 0 && i % MAX_BUFF == 0) { //save if overflow
-                        _typingStates.push_back(_typingStatesData);
-                        _typingStatesData.clear();
-                    }
-                    _typingStatesData.push_back(_longWordHelper[i]);
+    //save word history into bounded ring buffer (zero per-word heap allocations)
+    if (_index > 0) {
+        if (_longWordHelper.size() > 0) { //save long word first in MAX_BUFF chunks
+            Uint32 chunk[MAX_BUFF];
+            int chunkLen = 0;
+            for (i = 0; i < _longWordHelper.size(); i++) {
+                if (chunkLen == MAX_BUFF) {
+                    _typingStates.pushKeys(TypingHistory::Word, chunk, chunkLen);
+                    chunkLen = 0;
                 }
-                _typingStates.push_back(_typingStatesData);
-                _longWordHelper.clear();
+                chunk[chunkLen++] = _longWordHelper[i];
             }
-            
-            //save current word
-            _typingStatesData.clear();
-            for (i = 0; i < _index; i++) {
-                _typingStatesData.push_back(TypingWord[i]);
-            }
-            _typingStates.push_back(_typingStatesData);
+            if (chunkLen > 0) _typingStates.pushKeys(TypingHistory::Word, chunk, chunkLen);
+            _longWordHelper.clear();
         }
+        _typingStates.pushKeys(TypingHistory::Word, TypingWord, _index);
     }
 }
 
 void saveWord(const Uint32& keyCode, const int& count) {
-    _typingStatesData.clear();
-    for (i = 0; i < count; i++) {
-        _typingStatesData.push_back(keyCode);
+    if (keyCode == KEY_SPACE) {
+        _typingStates.pushSpace(count);
+        return;
     }
-    _typingStates.push_back(_typingStatesData);
+    int left = count;
+    Uint32 buf[MAX_BUFF];
+    while (left > 0) {
+        int n = left > MAX_BUFF ? MAX_BUFF : left;
+        for (i = 0; i < n; i++) buf[i] = keyCode;
+        _typingStates.pushKeys(TypingHistory::Word, buf, n);
+        left -= n;
+    }
 }
 
 void saveSpecialChar() {
-    _typingStatesData.clear();
-    for (i = 0; i < _specialChar.size(); i++) {
-        _typingStatesData.push_back(_specialChar[i]);
-    }
-    _typingStates.push_back(_typingStatesData);
+    int n = _specialChar.size();
+    if (n <= 0) return;
+    Uint32 buf[KeyRing256::kCap];
+    for (i = 0; i < n; i++) buf[i] = _specialChar[i];
+    _typingStates.pushKeys(TypingHistory::Special, buf, n);
     _specialChar.clear();
 }
 
 void restoreLastTypingState() {
-    if (_typingStates.size() > 0) {
-        _typingStatesData = _typingStates.back();
-        _typingStates.pop_back();
-        if (_typingStatesData.size() > 0){
-            if (_typingStatesData[0] == KEY_SPACE) {
-                _spaceCount = (int)_typingStatesData.size();
-                _index = 0;
-            } else if (std::find(_charKeyCode.begin(), _charKeyCode.end(), (Uint16)_typingStatesData[0]) != _charKeyCode.end()) {
-                _index = 0;
-                _specialChar = _typingStatesData;
-                checkSpelling();
-            } else {
-                for (i = 0; i < _typingStatesData.size(); i++) {
-                    TypingWord[i] = _typingStatesData[i];
-                }
-                _index = (Byte)_typingStatesData.size();
-                //the word is back after Backspace took the punctuation behind it ("việt." ⌫): its keys must come back
-                //too, or a restore at the next space put back only the keys typed since ("việt." ⌫ "nam " gave "nam")
-                _stateIndex = 0;
-                _statesLost = !asResyncStates();   //keys can't be rebuilt for the whole word: never restore it
-            }
+    TypingHistory::Kind kind;
+    Uint32 buf[KeyRing256::kCap];
+    int len = 0;
+    if (!_typingStates.popBack(kind, buf, KeyRing256::kCap, len) || len <= 0) return;
+    if (kind == TypingHistory::Space) {
+        _spaceCount = len;
+        _index = 0;
+    } else if (kind == TypingHistory::Special) {
+        _index = 0;
+        _specialChar.assign(buf, len);
+        checkSpelling();
+    } else {
+        if (len > MAX_BUFF) len = MAX_BUFF;
+        for (i = 0; i < len; i++) {
+            TypingWord[i] = buf[i];
         }
+        _index = (Byte)len;
+        //the word is back after Backspace took the punctuation behind it ("việt." ⌫): its keys must come back
+        //too, or a restore at the next space put back only the keys typed since ("việt." ⌫ "nam " gave "nam")
+        _stateIndex = 0;
+        _statesLost = !asResyncStates();   //keys can't be rebuilt for the whole word: never restore it
     }
 }
 
@@ -1328,7 +1445,7 @@ void vAutoSwitchForget() {
     _spaceCount = 0; _specialChar.clear(); _typingStates.clear();   //and Backspace can't reopen a word from before it
     if (_asConvertedN > 0) {   //except the word auto switch just turned Vietnamese: it is on screen before the break key,
         //so Backspace over that key reopens it like a word typed in Vietnamese ("treen " ⌫ + s -> "trến")
-        _typingStates.push_back(vector<Uint32>(_asConverted, _asConverted + _asConvertedN)); _spaceCount = 1; _asConvertedN = 0;
+        _typingStates.pushKeys(TypingHistory::Word, _asConverted, _asConvertedN); _spaceCount = 1; _asConvertedN = 0;
     }
     _asRepeatN = _asRepeatPendingN; _asRepeatPendingN = 0;   //only the switch right after the conversion keeps it
 }
@@ -1995,8 +2112,8 @@ struct AsEngineState {
     int dropN; int dropPos[AS_MAX_DROPS]; Uint32 dropKey[AS_MAX_DROPS];
     Uint32 doubleKeys[MAX_BUFF]; int doubleCount, doubleFirst; bool doubleBoth;
     int spaceCount, checkSpelling, language;
-    vector<Uint32> longWord, special, statesData;
-    list<vector<Uint32>> typing;
+    BoundedKeys longWord, special;
+    BoundedHistory typing;
     vKeyHookState hook;
 };
 
@@ -2013,7 +2130,6 @@ static void asSaveState(AsEngineState& st) {
     st.language = vLanguage;
     st.longWord.swap(_longWordHelper);
     st.special.swap(_specialChar);
-    st.statesData.swap(_typingStatesData);
     st.typing.swap(_typingStates);
     st.hook = std::move(HookState);
 }
@@ -2031,7 +2147,6 @@ static void asRestoreState(AsEngineState& st) {
     vLanguage = st.language;
     _longWordHelper.swap(st.longWord);
     _specialChar.swap(st.special);
-    _typingStatesData.swap(st.statesData);
     _typingStates.swap(st.typing);
     HookState = std::move(st.hook);
 }
@@ -2269,7 +2384,7 @@ void vKeyHandleEvent(const vKeyEvent& event,
             }
         }
         
-        _isCharKeyCode = state == KeyDown && std::find(_charKeyCode.begin(), _charKeyCode.end(), data) != _charKeyCode.end();
+        _isCharKeyCode = state == KeyDown && isCharKeyCode(data);
         if (!_isCharKeyCode) { //clear all line cache
             _specialChar.clear();
             _typingStates.clear();
@@ -2280,7 +2395,7 @@ void vKeyHandleEvent(const vKeyEvent& event,
             } else {
                 saveWord();
             }
-            _specialChar.push_back(data | (_isCaps ? CAPS_MASK : 0));
+            if (_specialChar.push_back(data | (_isCaps ? CAPS_MASK : 0))) _typingStates.clear();
             hExt = 3;//normal word
         }
         
@@ -2459,7 +2574,7 @@ void vKeyHandleEvent(const vKeyEvent& event,
             tempDisableKey = false;
             _stateIndex = 0;
             hExt = 3;
-            _specialChar.push_back(data | (_isCaps ? CAPS_MASK : 0));
+            if (_specialChar.push_back(data | (_isCaps ? CAPS_MASK : 0))) _typingStates.clear();
         }
     }
     

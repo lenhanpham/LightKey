@@ -10,8 +10,8 @@
 #include <string>
 #include <map>
 #include <algorithm>
+#include <cstdint>
 #include <fstream>
-#include <sstream>
 #include <cstring>
 #include <cmath>
 #include <fontconfig/fontconfig.h>
@@ -26,34 +26,41 @@ using namespace ui;
 using lightkey::emoji::Usage;
 
 namespace {
-// ---- Emoji.json ------------------------------------------------------------------------------------------------
-struct JV { int t = 0; double n = 0; std::string s; std::vector<JV> a; };   // t: 0 null, 1 number, 2 string, 3 array
+// ---- Emoji.json (row-by-row streaming parser: never retains a full JSON AST in RAM) -------------------------
 void jws(const char*& p) { while (*p == ' ' || *p == '\n' || *p == '\r' || *p == '\t') p++; }
-JV jparse(const char*& p) {
-    jws(p); JV v;
-    if (*p == '[') {
-        v.t = 3; p++; jws(p); if (*p == ']') { p++; return v; }
-        while (*p) { v.a.push_back(jparse(p)); jws(p); if (*p == ',') { p++; continue; } if (*p == ']') p++; break; }
-        return v;
+std::string jstr(const char*& p) {
+    std::string s;
+    if (*p != '"') return s;
+    p++;
+    while (*p && *p != '"') {
+        if (*p != '\\') { s += *p++; continue; }
+        p++; char c = *p ? *p++ : 0;
+        if (c == 'n') s += '\n'; else if (c == 't') s += '\t';
+        else if (c == 'u') {
+            gunichar u = (gunichar)strtoul(std::string(p, 4).c_str(), nullptr, 16); p += 4;
+            if (u >= 0xD800 && u < 0xDC00 && p[0] == '\\' && p[1] == 'u') { gunichar l = (gunichar)strtoul(std::string(p + 2, 4).c_str(), nullptr, 16); p += 6; u = 0x10000 + ((u - 0xD800) << 10) + (l - 0xDC00); }
+            char b[8]; int n = g_unichar_to_utf8(u, b); s.append(b, n);
+        } else if (c) s += c;
     }
-    if (*p == '"') {
-        v.t = 2; p++;
-        while (*p && *p != '"') {
-            if (*p != '\\') { v.s += *p++; continue; }
-            p++; char c = *p ? *p++ : 0;
-            if (c == 'n') v.s += '\n'; else if (c == 't') v.s += '\t';
-            else if (c == 'u') {
-                gunichar u = (gunichar)strtoul(std::string(p, 4).c_str(), nullptr, 16); p += 4;
-                if (u >= 0xD800 && u < 0xDC00 && p[0] == '\\' && p[1] == 'u') { gunichar l = (gunichar)strtoul(std::string(p + 2, 4).c_str(), nullptr, 16); p += 6; u = 0x10000 + ((u - 0xD800) << 10) + (l - 0xDC00); }
-                char b[8]; int n = g_unichar_to_utf8(u, b); v.s.append(b, n);
-            } else if (c) v.s += c;
-        }
-        if (*p == '"') p++;
-        return v;
+    if (*p == '"') p++;
+    return s;
+}
+void jskip(const char*& p) {
+    jws(p);
+    if (*p == '"') { jstr(p); return; }
+    if (*p == '[' || *p == '{') {
+        char close = (*p == '[') ? ']' : '}';
+        p++; jws(p);
+        while (*p && *p != close) { jskip(p); jws(p); if (*p == ',' || *p == ':') { p++; jws(p); } }
+        if (*p == close) p++;
+        return;
     }
-    if (isalpha((unsigned char)*p)) { while (isalpha((unsigned char)*p)) p++; return v; }   // null / true / false
-    char* e = nullptr; v.t = 1; v.n = strtod(p, &e); if (e == p) { p++; v.t = 0; } else p = e;
-    return v;
+    while (*p && *p != ',' && *p != ']' && *p != '}' && *p != ' ' && *p != '\n' && *p != '\r' && *p != '\t') p++;
+}
+double jnum(const char*& p) {
+    jws(p); char* e = nullptr; double v = strtod(p, &e);
+    if (e == p) { jskip(p); return 0; }
+    p = e; return v;
 }
 
 // ---- search (EmojiSearch.swift) ----------------------------------------------------------------------------------
@@ -66,31 +73,92 @@ std::string fold(const std::string& s) {
 }
 std::vector<std::string> words(const std::string& s) { std::vector<std::string> w; std::string cur; for (char c : s) { if (c == ' ') { if (!cur.empty()) w.push_back(cur); cur.clear(); } else cur += c; } if (!cur.empty()) w.push_back(cur); return w; }
 std::string trim(const std::string& s) { size_t a = s.find_first_not_of(" \t\n"), b = s.find_last_not_of(" \t\n"); return a == std::string::npos ? "" : s.substr(a, b - a + 1); }
-long ulen(const std::string& s) { return g_utf8_strlen(s.c_str(), -1); }
 
-struct Term { std::string folded; std::vector<std::string> words, exact; int weight; };   // weight: name 3, keyword 2
-Term term(const std::string& text, int weight) { Term t; t.folded = fold(text); t.words = words(t.folded); t.exact = words(lower(text)); t.weight = weight; return t; }
+// Compact flat term pool: one contiguous string buffer + 16-byte TermRef records (saves ~5-6 MiB vs per-term vectors).
+struct TermRef { uint32_t foldedOff, exactOff; uint16_t foldedLen, exactLen; uint8_t wordCount, weight; };
+std::string _pool;
+std::vector<TermRef> _terms;
+
+static uint8_t countWords(const std::string& s) {
+    uint8_t n = 0; bool in = false;
+    for (char c : s) { if (c == ' ') in = false; else if (!in) { in = true; if (n < 255) n++; } }
+    return n;
+}
+static void addTerm(const std::string& text, uint8_t weight) {
+    std::string lo = lower(text);
+    std::string fl = fold(text);
+    uint32_t fOff = (uint32_t)_pool.size();
+    _pool.append(fl);
+    uint32_t eOff = fOff;
+    uint16_t eLen = (uint16_t)fl.size();
+    if (lo != fl) {
+        eOff = (uint32_t)_pool.size();
+        _pool.append(lo);
+        eLen = (uint16_t)lo.size();
+    }
+    _terms.push_back({fOff, eOff, (uint16_t)fl.size(), eLen, countWords(fl), weight});
+}
 struct Emoji {
-    std::string ch, en, vi; int group = 0; double version = 0; std::vector<std::string> skins; int pop = 0; std::vector<Term> terms;
+    std::string ch, en, vi; int group = 0; double version = 0; std::vector<std::string> skins; int pop = 0;
+    uint32_t termStart = 0; uint16_t termCount = 0;
     std::string withSkin(int t) const { return t > 0 && skins.size() == 5 ? skins[t - 1] : ch; }
 };
 std::vector<Emoji> _all;
 
 void loadIndex() {
+    _all.clear(); _terms.clear(); _pool.clear();
     std::string path = std::string(LIGHTKEY_DATADIR) + "/Emoji.json"; if (const char* p = getenv("LIGHTKEY_EMOJI_JSON")) path = p;
-    std::ifstream f(path); if (!f) return; std::stringstream ss; ss << f.rdbuf(); std::string s = ss.str();
-    const char* p = s.c_str(); JV root = jparse(p); if (root.t != 3) return;
-    _all.reserve(root.a.size());
-    for (auto& r : root.a) {
-        if (r.t != 3 || r.a.size() < 8 || r.a[0].t != 2 || r.a[1].t != 1) continue;
-        Emoji e; e.ch = r.a[0].s; e.group = (int)r.a[1].n; e.version = r.a[2].n; e.en = r.a[3].s; e.vi = r.a[4].s;
-        for (auto& x : {e.en, e.vi}) if (!x.empty()) e.terms.push_back(term(x, 3));
-        std::string kw = r.a[5].s + " | " + r.a[6].s; size_t a = 0;
-        while (a <= kw.size()) { size_t b = kw.find(" | ", a); if (b == std::string::npos) b = kw.size(); std::string k = kw.substr(a, b - a); if (!k.empty()) e.terms.push_back(term(k, 2)); a = b + 3; }
-        if (r.a[7].t == 3) for (auto& x : r.a[7].a) e.skins.push_back(x.s);
-        e.pop = r.a.size() > 8 ? (int)r.a[8].n : 0;
-        _all.push_back(std::move(e));
+    std::ifstream f(path, std::ios::binary); if (!f) return;
+    f.seekg(0, std::ios::end); std::streamoff sz = f.tellg(); if (sz <= 0 || sz > 16 * 1024 * 1024) return;
+    f.seekg(0, std::ios::beg);
+    std::string s((size_t)sz, '\0'); f.read(&s[0], sz);
+    const char* p = s.c_str();
+    jws(p); if (*p != '[') return; p++; jws(p);
+    _all.reserve(2000); _terms.reserve(24000); _pool.reserve(512 * 1024);
+    while (*p && *p != ']') {
+        if (*p != '[') { jskip(p); jws(p); if (*p == ',') { p++; jws(p); } continue; }
+        p++; jws(p);
+        Emoji e; std::string kwEn, kwVi; int col = 0; bool valid = true;
+        while (*p && *p != ']') {
+            jws(p);
+            if (col == 0) { if (*p == '"') e.ch = jstr(p); else { valid = false; jskip(p); } }
+            else if (col == 1) { if ((*p >= '0' && *p <= '9') || *p == '-') e.group = (int)jnum(p); else { valid = false; jskip(p); } }
+            else if (col == 2) e.version = jnum(p);
+            else if (col == 3) { if (*p == '"') e.en = jstr(p); else jskip(p); }
+            else if (col == 4) { if (*p == '"') e.vi = jstr(p); else jskip(p); }
+            else if (col == 5) { if (*p == '"') kwEn = jstr(p); else jskip(p); }
+            else if (col == 6) { if (*p == '"') kwVi = jstr(p); else jskip(p); }
+            else if (col == 7) {
+                if (*p == '[') {
+                    p++; jws(p);
+                    while (*p && *p != ']') { if (*p == '"') e.skins.push_back(jstr(p)); else jskip(p); jws(p); if (*p == ',') { p++; jws(p); } }
+                    if (*p == ']') p++;
+                } else jskip(p);
+            }
+            else if (col == 8) e.pop = (int)jnum(p);
+            else jskip(p);
+            col++; jws(p); if (*p == ',') { p++; jws(p); }
+        }
+        if (*p == ']') p++;
+        if (valid && col >= 8 && !e.ch.empty()) {
+            e.termStart = (uint32_t)_terms.size();
+            if (!e.en.empty()) addTerm(e.en, 3);
+            if (!e.vi.empty()) addTerm(e.vi, 3);
+            for (const std::string* kws : {&kwEn, &kwVi}) {
+                size_t a = 0;
+                while (a <= kws->size()) {
+                    size_t b = kws->find(" | ", a); if (b == std::string::npos) b = kws->size();
+                    if (b > a) addTerm(kws->substr(a, b - a), 2);
+                    if (b == kws->size()) break;
+                    a = b + 3;
+                }
+            }
+            e.termCount = (uint16_t)(_terms.size() - e.termStart);
+            _all.push_back(std::move(e));
+        }
+        jws(p); if (*p == ',') { p++; jws(p); }
     }
+    _pool.shrink_to_fit(); _terms.shrink_to_fit(); _all.shrink_to_fit();
 }
 
 // A small Telex reader for search text: each word's keys become the Vietnamese letters they type
@@ -153,19 +221,43 @@ std::string telex(const std::string& s) {   // word by word, spaces kept
     out += telexWord(w); return u8(out);
 }
 
-int score(const std::vector<std::pair<std::string, std::string>>& ws, const std::vector<Term>& terms) {
+static bool hasExactWord(const char* s, size_t len, const std::string& target) {
+    size_t tl = target.size(), i = 0;
+    while (i < len) {
+        while (i < len && s[i] == ' ') i++;
+        size_t a = i;
+        while (i < len && s[i] != ' ') i++;
+        if (i - a == tl && memcmp(s + a, target.data(), tl) == 0) return true;
+    }
+    return false;
+}
+int score(const std::vector<std::pair<std::string, std::string>>& ws, uint32_t termStart, uint16_t termCount) {
     int total = 0; std::string whole; for (auto& w : ws) { if (!whole.empty()) whole += ' '; whole += w.second; }
+    const char* base = _pool.data();
     for (auto& w : ws) {
-        int best = 0; bool accented = w.first != w.second; long wl = ulen(w.second);
-        for (auto& t : terms) {
+        int best = 0; bool accented = w.first != w.second; size_t wfLen = w.second.size();
+        for (uint16_t ti = 0; ti < termCount; ti++) {
+            const TermRef& t = _terms[termStart + ti];
             bool name = t.weight == 3; int s = 0;
-            if (t.folded == whole) s = name ? 100 : 65;
-            else for (auto& tw : t.words) if (tw.compare(0, w.second.size(), w.second) == 0) {
-                bool same = ulen(tw) == wl; s = std::max(s, same ? (name ? 70 : 55) : (name ? 45 : 30)); if (same) break;
+            const char* fl = base + t.foldedOff;
+            if (t.foldedLen == whole.size() && memcmp(fl, whole.data(), whole.size()) == 0) s = name ? 100 : 65;
+            else {
+                size_t i = 0;
+                while (i < t.foldedLen) {
+                    while (i < t.foldedLen && fl[i] == ' ') i++;
+                    size_t a = i;
+                    while (i < t.foldedLen && fl[i] != ' ') i++;
+                    size_t twLen = i - a;
+                    if (twLen >= wfLen && memcmp(fl + a, w.second.data(), wfLen) == 0) {
+                        bool same = twLen == wfLen;
+                        s = std::max(s, same ? (name ? 70 : 55) : (name ? 45 : 30));
+                        if (same) break;
+                    }
+                }
             }
             if (s <= 0) continue;
-            if (std::find(t.exact.begin(), t.exact.end(), w.first) != t.exact.end()) s += 10; else if (accented) s -= 40;
-            if (name) s += std::max(0, 6 - (int)t.words.size());   // short names are about the word: ❤️ "trái tim màu đỏ" over 🥰
+            if (hasExactWord(base + t.exactOff, t.exactLen, w.first)) s += 10; else if (accented) s -= 40;
+            if (name) s += std::max(0, 6 - (int)t.wordCount);   // short names are about the word: ❤️ "trái tim màu đỏ" over 🥰
             best = std::max(best, s);
         }
         if (best <= 0) return 0;
@@ -180,7 +272,7 @@ std::vector<const Emoji*> search(const std::string& raw, const std::vector<const
     std::vector<std::vector<std::pair<std::string, std::string>>> queries;
     for (auto& v : variants) { std::vector<std::pair<std::string, std::string>> ws; for (auto& w : words(v)) ws.push_back({w, fold(w)}); queries.push_back(ws); }
     struct S { int score, i; const Emoji* e; }; std::vector<S> scored;
-    for (size_t i = 0; i < among.size(); i++) { int best = 0; for (auto& qw : queries) best = std::max(best, score(qw, among[i]->terms)); if (best > 0) scored.push_back({best * 2 + among[i]->pop, (int)i, among[i]}); }
+    for (size_t i = 0; i < among.size(); i++) { int best = 0; for (auto& qw : queries) best = std::max(best, score(qw, among[i]->termStart, among[i]->termCount)); if (best > 0) scored.push_back({best * 2 + among[i]->pop, (int)i, among[i]}); }
     std::sort(scored.begin(), scored.end(), [](const S& a, const S& b) { return a.score != b.score ? a.score > b.score : a.i < b.i; });
     std::vector<const Emoji*> out; for (size_t i = 0; i < scored.size() && i < limit; i++) out.push_back(scored[i].e); return out;
 }

@@ -331,6 +331,11 @@ static void excludedGroup(GtkWidget* page) {
     gtk_box_append(GTK_BOX(bar), add); gtk_box_append(GTK_BOX(bar), sp); gtk_box_append(GTK_BOX(bar), def);
     _exclAddRow = bar;
     adw_preferences_group_add(ADW_PREFERENCES_GROUP(_exclGroup), bar);
+}
+static bool _exclLoaded = false;
+static void ensureExcludedLoaded() {
+    if (_exclLoaded || !_exclGroup) return;
+    _exclLoaded = true;
     rebuildExcluded();
 }
 static GtkWidget* excludedTab() { GtkWidget* page = gtk_box_new(GTK_ORIENTATION_VERTICAL, 18); excludedGroup(page); return page; }
@@ -388,7 +393,10 @@ static GtkWidget* emojiTab() {
     return page;
 }
 
+static GFileMonitor* _settingsMon = nullptr;
 void buildMain(GtkApplication* app) {
+    if (_mainWin) { gtk_window_present(GTK_WINDOW(_mainWin)); return; }
+    _exclLoaded = false;
     GtkWidget* win = adw_application_window_new(app); gtk_window_set_title(GTK_WINDOW(win), "LightKey");
     gtk_window_set_resizable(GTK_WINDOW(win), FALSE);   // it fits the tab shown, like the Mac window
     int screenH = 900;
@@ -427,16 +435,27 @@ void buildMain(GtkApplication* app) {
     gtk_scrolled_window_set_propagate_natural_height(GTK_SCROLLED_WINDOW(sc), TRUE); gtk_scrolled_window_set_max_content_height(GTK_SCROLLED_WINDOW(sc), std::max(300, screenH - 260));
     gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(sc), stack); gtk_box_append(GTK_BOX(root), sc);
     std::string saved = prefs::getString("MainWindowTab", "general"); bool known = false; for (auto& t : kTabs) if (saved == t.id) known = true;
-    adw_view_stack_set_visible_child_name(ADW_VIEW_STACK(stack), known ? saved.c_str() : "general");
-    if (const char* t = getenv("LIGHTKEY_MAIN_TAB")) adw_view_stack_set_visible_child_name(ADW_VIEW_STACK(stack), t);   // screenshots
+    std::string startTab = known ? saved : "general";
+    if (const char* t = getenv("LIGHTKEY_MAIN_TAB")) startTab = t;   // screenshots
+    adw_view_stack_set_visible_child_name(ADW_VIEW_STACK(stack), startTab.c_str());
+    if (startTab == "excluded") ensureExcludedLoaded();
     g_signal_connect(stack, "notify::visible-child-name", G_CALLBACK(+[](GObject* s, GParamSpec*, gpointer) {
-        const char* n = adw_view_stack_get_visible_child_name(ADW_VIEW_STACK(s)); if (n) prefs::setString("MainWindowTab", n); }), nullptr);
+        const char* n = adw_view_stack_get_visible_child_name(ADW_VIEW_STACK(s));
+        if (n) { prefs::setString("MainWindowTab", n); if (!strcmp(n, "excluded")) ensureExcludedLoaded(); } }), nullptr);
     setHint(); refreshEnabled(); refreshSetup();
     _mainWin = win;
     if (_mainTick) { g_source_remove(_mainTick); _mainTick = 0; }
     _mainTick = g_timeout_add_seconds(2, [](gpointer) -> gboolean { if (!_mainWin) return G_SOURCE_REMOVE; refreshSetup(); return G_SOURCE_CONTINUE; }, nullptr);
-    g_signal_connect(win, "destroy", G_CALLBACK(+[](GtkWidget*, gpointer) { _mainWin = nullptr; if (_mainTick) { g_source_remove(_mainTick); _mainTick = 0; } }), nullptr);
-    GFileMonitor* mon = g_file_monitor_file(g_file_new_for_path(prefs::settingsPath().c_str()), G_FILE_MONITOR_WATCH_MOVES, nullptr, nullptr); if (mon) g_signal_connect(mon, "changed", G_CALLBACK(onSettingsFile), nullptr);
+    if (_settingsMon) { g_file_monitor_cancel(_settingsMon); g_clear_object(&_settingsMon); }
+    GFile* sf = g_file_new_for_path(prefs::settingsPath().c_str());
+    _settingsMon = g_file_monitor_file(sf, G_FILE_MONITOR_WATCH_MOVES, nullptr, nullptr);
+    g_object_unref(sf);
+    if (_settingsMon) g_signal_connect(_settingsMon, "changed", G_CALLBACK(onSettingsFile), nullptr);
+    g_signal_connect(win, "destroy", G_CALLBACK(+[](GtkWidget*, gpointer) {
+        _mainWin = nullptr; _exclLoaded = false; _exclGroup = nullptr; _exclAddRow = nullptr; _exclRows.clear();
+        if (_mainTick) { g_source_remove(_mainTick); _mainTick = 0; }
+        if (_settingsMon) { g_file_monitor_cancel(_settingsMon); g_clear_object(&_settingsMon); }
+    }), nullptr);
     // the window keeps the Mac's width on every tab: the labels wrap and a tab grows down instead
     GtkWidget* clamp = adw_clamp_new(); adw_clamp_set_maximum_size(ADW_CLAMP(clamp), 480); adw_clamp_set_tightening_threshold(ADW_CLAMP(clamp), 480);
     adw_clamp_set_child(ADW_CLAMP(clamp), root);
@@ -603,7 +622,7 @@ static void buildAbout(GtkApplication* app) {
 // lightkey.app/release.json has the Linux version under "linux"; the package manager installs (.deb/.rpm from the site).
 static std::string fetchRelease() {
     const char* url = getenv("LIGHTKEY_RELEASE_URL"); if (!url || !*url) url = "https://lightkey.app/release.json";   // override for tests
-    gchar* argv[] = {(gchar*)"curl", (gchar*)"-fsSL", (gchar*)"--max-time", (gchar*)"15", (gchar*)url, nullptr};
+    gchar* argv[] = {(gchar*)"curl", (gchar*)"-fsSL", (gchar*)"--max-time", (gchar*)"15", (gchar*)"--max-filesize", (gchar*)"65536", (gchar*)url, nullptr};
     gchar* out = nullptr; gint status = 0;
     if (!g_spawn_sync(nullptr, argv, nullptr, (GSpawnFlags)(G_SPAWN_SEARCH_PATH | G_SPAWN_STDERR_TO_DEV_NULL), nullptr, nullptr, &out, nullptr, &status, nullptr) || status != 0) { g_free(out); return ""; }
     std::string s = out ? out : ""; g_free(out);
@@ -646,23 +665,47 @@ void checkUpdate(GtkApplication* app, bool quiet) {
 
 // ---- entry ------------------------------------------------------------------------------------------------------
 static std::string _mode; static bool _quiet = false, _dialog = false;
-static void onActivate(GtkApplication* app, gpointer) {
+static void dispatchMode(GtkApplication* app, const std::string& mode, bool quiet, bool dialog) {
     loadCss();
-    if (_mode == "--log") buildLog(app);
-    else if (_mode == "--about") buildAbout(app);
-    else if (_mode == "--acknowledgements") buildAcknowledgements(app);
-    else if (_mode == "--guide") buildGuide(app, false);
-    else if (_mode == "--emoji") buildEmoji(app);
-    else if (_mode == "--check-update") checkUpdate(app, _quiet);
-    else if (_mode == "--crash-report") crashReport(app, _dialog);
+    if (mode == "--log") buildLog(app);
+    else if (mode == "--about") buildAbout(app);
+    else if (mode == "--acknowledgements") buildAcknowledgements(app);
+    else if (mode == "--guide") buildGuide(app, false);
+    else if (mode == "--emoji") buildEmoji(app);
+    else if (mode == "--check-update") checkUpdate(app, quiet);
+    else if (mode == "--crash-report") crashReport(app, dialog);
     else if (!prefs::getInt("OnboardingDone", 0)) buildGuide(app, true);   // first run: the guide, then this window
     else buildMain(app);
 }
+static void onActivate(GtkApplication* app, gpointer) {
+    dispatchMode(app, _mode, _quiet, _dialog);
+}
+static int onCommandLine(GApplication* app, GApplicationCommandLine* cl, gpointer) {
+    gint argc = 0; gchar** argv = g_application_command_line_get_arguments(cl, &argc);
+    std::string mode; bool quiet = false, dialog = false;
+    for (int i = 1; i < argc; i++) {
+        if (!strcmp(argv[i], "--quiet")) quiet = true;
+        else if (!strcmp(argv[i], "--dialog")) dialog = true;
+        else if (!strncmp(argv[i], "--", 2)) mode = argv[i];
+    }
+    g_strfreev(argv);
+    dispatchMode(GTK_APPLICATION(app), mode, quiet, dialog);
+    return 0;
+}
 int main(int argc, char** argv) {
     for (int i = 1; i < argc; i++) { if (!strcmp(argv[i], "--quiet")) _quiet = true; else if (!strcmp(argv[i], "--dialog")) _dialog = true; else if (!strncmp(argv[i], "--", 2)) _mode = argv[i]; }
+    // Quiet daily update check needs no GTK4/libadwaita initialization (~40-60 MB transient RAM saved)
+    if (_mode == "--check-update" && _quiet) { checkUpdate(nullptr, true); return 0; }
     // an emoji hotkey saved before the recorder's rules (no Ctrl/Alt/Super, or the switch hotkey's keys) is cleared, so the window asks for a new one
     int ek = prefs::getInt("EmojiHotkey", 0); if (ek && (!(ek & 0x700) || sameKeys(ek, currentHotkey()))) prefs::setInt("EmojiHotkey", 0);
-    AdwApplication* app = adw_application_new(_mode == "--emoji" ? "app.lightkey.Emoji" : "app.lightkey.Settings", G_APPLICATION_NON_UNIQUE);
+    if (_mode == "--emoji") {
+        AdwApplication* app = adw_application_new("app.lightkey.Emoji", G_APPLICATION_NON_UNIQUE);
+        g_signal_connect(app, "activate", G_CALLBACK(onActivate), nullptr);
+        return g_application_run(G_APPLICATION(app), 0, nullptr);
+    }
+    // Single-instance Settings process: repeated launches forward their mode over D-Bus instead of spawning another GTK process
+    AdwApplication* app = adw_application_new("app.lightkey.Settings", G_APPLICATION_HANDLES_COMMAND_LINE);
+    g_signal_connect(app, "command-line", G_CALLBACK(onCommandLine), nullptr);
     g_signal_connect(app, "activate", G_CALLBACK(onActivate), nullptr);
-    return g_application_run(G_APPLICATION(app), 0, nullptr);
+    return g_application_run(G_APPLICATION(app), argc, argv);
 }

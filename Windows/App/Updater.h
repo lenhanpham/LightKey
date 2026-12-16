@@ -12,4 +12,5 @@ void checkNow(HWND owner);            // manual check; the result is shown to th
 void onEvent(WPARAM ev);              // the owner's handler for WM_UPDATER
 bool installPendingAndQuit();         // at quit: runs a downloaded, verified installer; true if it did
 bool installPendingAtLaunch();        // at launch: a verified newer installer waits → run it and exit
+int runOutOfProcess(bool manual);     // short-lived child (--update-check / --update-manual): keeps WinHTTP out of tray process
 }}

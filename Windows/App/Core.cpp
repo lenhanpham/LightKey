@@ -66,7 +66,6 @@ static std::wstring _frontAppPath;                // and its full path (the tray
 static std::wstring _siteHost;                    // host of the browser tab in front (Phase 3)
 static bool _otherInputLanguage = false;          // Japanese/Chinese IME layout active
 static int _languageTemp = 0;
-static std::vector<Byte> savedSmartSwitchKeyData;
 static DWORD _emojiVk = 0;   // the emoji hotkey's key while it is down: key-downs before its key-up are auto-repeat (held: opens or closes once)
 
 // ---- Excluded apps (App/Model/ExcludedApps.swift) -----------------------------------------------------
@@ -296,8 +295,9 @@ static std::string SmartSwitchContextKey() {
 static UINT_PTR _saveTimer = 0;
 static void saveSmartSwitchKeyDataNow() {
     if (_saveTimer) { KillTimer(nullptr, _saveTimer); _saveTimer = 0; }
-    getSmartSwitchKeySaveData(savedSmartSwitchKeyData);
-    prefs::setBinary(L"smartSwitchKey", savedSmartSwitchKeyData.data(), (DWORD)savedSmartSwitchKeyData.size());
+    std::vector<Byte> buf;
+    getSmartSwitchKeySaveData(buf);
+    prefs::setBinary(L"smartSwitchKey", buf.data(), (DWORD)buf.size());
 }
 static void saveSmartSwitchKeyData() {
     if (_saveTimer) return;
@@ -432,7 +432,13 @@ static void batchKey(WORD vk, DWORD extra = 0) {
     INPUT c, d;
     inputKey(c, vk, true, extra); inputKey(d, vk, false, extra); _batch.push_back(c); _batch.push_back(d);
 }
-static void flushBatch() { if (!_batch.empty()) { SendInput((UINT)_batch.size(), _batch.data(), sizeof(INPUT)); _batch.clear(); } }
+static void flushBatch() {
+    if (!_batch.empty()) {
+        SendInput((UINT)_batch.size(), _batch.data(), sizeof(INPUT));
+        _batch.clear();
+        if (_batch.capacity() > 256) std::vector<INPUT>().swap(_batch);
+    }
+}
 
 static bool IsLetterKey(Uint16 key);
 /// Types the engine's new characters; for a restore, also the key that triggered it.
@@ -531,8 +537,15 @@ void insertText(const std::wstring& text) {
         return;
     }
     resetTyping();
-    batchText(text.c_str(), (int)text.size());   // KEYEVENTF_UNICODE per UTF-16 unit: surrogate pairs arrive as one character
-    flushBatch();
+    // Bounded chunks so _batch never balloons, without splitting UTF-16 surrogate pairs.
+    size_t i = 0;
+    while (i < text.size()) {
+        size_t n = std::min<size_t>(64, text.size() - i);
+        if (i + n < text.size() && text[i + n - 1] >= 0xD800 && text[i + n - 1] <= 0xDBFF) n++;
+        batchText(text.c_str() + i, (int)n);
+        flushBatch();
+        i += n;
+    }
 }
 
 // ---- Auto switch helpers (same as LightKeyCore.mm) ---------------------------------------------
