@@ -80,12 +80,22 @@ static void UpdateFrontExcluded() {
     std::wstring f = lowerCase(_frontApp);
     _frontExcluded = std::find(_excludedApps.begin(), _excludedApps.end(), f) != _excludedApps.end();
 }
+static bool _uiHelperMode = false;
+void setUiHelperMode(bool on) { _uiHelperMode = on; }
+static HWND trayWindow() { return FindWindowW(L"LightKeyTray", nullptr); }
+static bool isOwnLightKeyWindow(HWND w) {
+    if (!w) return false;
+    DWORD pid = 0; GetWindowThreadProcessId(w, &pid);
+    if (pid == GetCurrentProcessId()) return true;
+    wchar_t cls[32] = {0};
+    return GetClassNameW(w, cls, 32) >= 8 && wcsncmp(cls, L"LightKey", 8) == 0;
+}
+
 /// The keys go to an excluded app: not when one of LightKey's own windows is in front (the Guide's practice fields), which
 /// keeps the app before it as the context.
 bool excludedAppInFront() {
     if (!_frontExcluded) return false;
-    DWORD pid = 0; GetWindowThreadProcessId(GetForegroundWindow(), &pid);
-    return pid != GetCurrentProcessId();
+    return !isOwnLightKeyWindow(GetForegroundWindow());
 }
 
 // ---- Auto switch per app ----------------------------------------------------------------------------
@@ -169,6 +179,7 @@ static void TLCount(const char* name) {
     prefs::setInt(key.c_str(), prefs::getInt(key.c_str(), 0) + 1);
 }
 void flushTypingLog() {
+    if (_uiHelperMode) { if (HWND t = trayWindow()) SendMessageW(t, WM_LIGHTKEY_FLUSH_LOG, 0, 0); return; }
     std::string chunk; { std::lock_guard<std::mutex> g(_tlMutex); chunk.swap(_tlPending); }
     if (chunk.empty()) return;
     std::wstring path = typingLogPath();
@@ -182,6 +193,7 @@ void flushTypingLog() {
     DWORD w; WriteFile(h, chunk.data(), (DWORD)chunk.size(), &w, nullptr); CloseHandle(h);
 }
 void clearTypingLog() {
+    if (_uiHelperMode) { if (HWND t = trayWindow()) SendMessageW(t, WM_LIGHTKEY_CLEAR_LOG, 0, 0); return; }
     { std::lock_guard<std::mutex> g(_tlMutex); _tlPending.clear(); }
     std::wstring path = typingLogPath(); DeleteFileW(path.c_str()); DeleteFileW((path.substr(0, path.size() - 6) + L".1.jsonl").c_str());
 }
@@ -259,18 +271,12 @@ static bool isTaskbar(HWND w) {
 }
 /// Our own windows and the taskbar: the app being typed in (and its website) stays the context.
 static bool keepsContext(HWND w) {
-    DWORD pid = 0; GetWindowThreadProcessId(w, &pid);
-    return pid == GetCurrentProcessId() || (w && isTaskbar(w));
+    return isOwnLightKeyWindow(w) || (w && isTaskbar(w));
 }
-// The tray menu's name for an app: read from its exe's version info on a worker when the app comes to the front (the
-// exe can be on a slow network share, and this thread runs the hooks). Until it's read, the menu shows the exe name.
+// The tray menu's name for an app: read lazily from its exe's version info only when the tray menu is opened
+// (never spawns a background thread or loads version.dll during normal typing).
 static std::mutex _namesMutex;
-static std::map<std::wstring, std::wstring> _names;   // exe path -> name; "" while it's being read
-static void readDisplayName(const std::wstring& path) {
-    if (path.empty()) return;
-    { std::lock_guard<std::mutex> g(_namesMutex); if (_names.count(path)) return; _names[path] = L""; }
-    std::thread([path] { std::wstring n = excluded::displayName(path); std::lock_guard<std::mutex> g(_namesMutex); _names[path] = n; }).detach();
-}
+static std::map<std::wstring, std::wstring> _names;   // exe path -> name (capped at 32 entries)
 static void queryFrontMostApp() {
     HWND w = GetForegroundWindow(); DWORD pid = 0; GetWindowThreadProcessId(w, &pid);
     if (keepsContext(w)) return;
@@ -279,7 +285,6 @@ static void queryFrontMostApp() {
     std::wstring name = L"UnknownApp", full;
     if (p) { if (QueryFullProcessImageNameW(p, 0, path, &n)) { full = path; size_t i = full.find_last_of(L'\\'); name = i == std::wstring::npos ? full : full.substr(i + 1); } CloseHandle(p); }
     _frontApp = name; _frontAppPath = full;
-    readDisplayName(full);
 }
 
 static std::string SmartSwitchContextKey() {
@@ -341,9 +346,19 @@ void onSiteChanged(const std::wstring& host) {
 bool frontAppExcluded() { return _frontExcluded; }
 bool autoSwitchForFrontApp() { return AutoSwitchForApp(_frontApp) != 0; }
 std::wstring frontAppDisplayName() {
-    std::lock_guard<std::mutex> g(_namesMutex);
-    auto it = _names.find(_frontAppPath);
-    return it == _names.end() || it->second.empty() ? _frontApp : it->second;
+    if (_frontAppPath.empty()) return _frontApp;
+    {
+        std::lock_guard<std::mutex> g(_namesMutex);
+        auto it = _names.find(_frontAppPath);
+        if (it != _names.end()) return it->second.empty() ? _frontApp : it->second;
+    }
+    std::wstring n = excluded::displayName(_frontAppPath);
+    {
+        std::lock_guard<std::mutex> g(_namesMutex);
+        if (_names.size() >= 32) _names.clear();
+        _names[_frontAppPath] = n;
+    }
+    return n.empty() ? _frontApp : n;
 }
 
 // ---- Other input language (Japanese, Chinese...) ------------------------------------------
@@ -379,6 +394,7 @@ void setAutoSwitchForFrontApp(bool on) {
 }
 
 void reloadSettings() {
+    if (_uiHelperMode) { if (HWND t = trayWindow()) SendMessageW(t, WM_APP + 7, 0, 0); return; }
     vLanguage = prefs::getInt(L"InputMethod", 1) ? 1 : 0;
     vCheckSpelling = prefs::getInt(L"Spelling", 1); vSetCheckSpelling();
     vRestoreIfWrongSpelling = prefs::getInt(L"RestoreIfInvalidWord", 1);
@@ -471,6 +487,7 @@ static void switchLanguage(const char* via) {
     startNewSession();
 }
 void setLanguageByUser(int lang) {
+    if (_uiHelperMode) { if (HWND t = trayWindow()) PostMessageW(t, WM_LIGHTKEY_SETLANG_USER, (WPARAM)lang, 0); return; }
     if (vLanguage == lang) return;
     PauseAutoSwitchAfterManual(); _autoFixUndo.active = false; ResetEnglishWord(true);
     vLanguage = lang; TLManual("menu", vLanguage); VKLanguageChanged(true); startNewSession();
@@ -479,13 +496,19 @@ void setLanguageQuiet(int lang) {
     _autoFixUndo.active = false; ResetEnglishWord(true); _autoPauseUntil = 0; vAutoSwitchByTyping = AutoSwitchForApp(_frontApp);
     vLanguage = lang ? 1 : 0; VKLanguageChanged(false); startNewSession();
 }
-int language() { return vLanguage; }
+int language() {
+    if (_uiHelperMode) { HWND t = trayWindow(); return t ? (int)SendMessageW(t, WM_LIGHTKEY_GETLANG, 0, 0) : (prefs::getInt(L"InputMethod", 1) ? 1 : 0); }
+    return vLanguage;
+}
 void setLanguageObserver(std::function<void(int)> f) { _observer = f; }
 
 // ---- Emoji picker (Settings.cpp) ------------------------------------------------------------
 static std::function<void()> _emojiHandler;
 void setEmojiHotkeyHandler(std::function<void()> f) { _emojiHandler = f; }
-void setEmojiPickerOpen(bool open, HWND picker) { vEmojiWindow = picker; vEmojiOpen = open; }
+void setEmojiPickerOpen(bool open, HWND picker) {
+    if (_uiHelperMode) { if (HWND t = trayWindow()) SendMessageW(t, WM_LIGHTKEY_EMOJI_STATE, open ? 1 : 0, (LPARAM)picker); return; }
+    vEmojiWindow = picker; vEmojiOpen = open;
+}
 /// Windows' own shortcuts while the picker is open: Win+D, Alt+Tab, Alt+F4, Ctrl+Esc (Alt+Backspace deletes a search
 /// word, Ctrl+Alt is AltGr). The picker keeps every other key, like the Mac's panel.
 static bool windowsShortcut(DWORD vk, unsigned flag) {
@@ -495,8 +518,18 @@ static bool windowsShortcut(DWORD vk, unsigned flag) {
 }
 /// Volume, media, browser and launch keys, PrintScreen: they go on and the picker stays open.
 static bool deviceKey(DWORD vk) { return vk == VK_SNAPSHOT || (vk >= VK_BROWSER_BACK && vk <= VK_LAUNCH_APP2); }
-void resetTyping() { ResetEnglishWord(true); _autoFixUndo.active = false; startNewSession(); }
+void resetTyping() {
+    if (_uiHelperMode) { if (HWND t = trayWindow()) PostMessageW(t, WM_LIGHTKEY_RESET_TYPING, 0, 0); return; }
+    ResetEnglishWord(true); _autoFixUndo.active = false; startNewSession();
+}
 void insertText(const std::wstring& text) {
+    if (_uiHelperMode) {
+        if (HWND t = trayWindow()) {
+            COPYDATASTRUCT cds = { COPYDATA_INSERT_TEXT, (DWORD)(text.size() * sizeof(wchar_t)), (void*)text.data() };
+            SendMessageW(t, WM_COPYDATA, 0, (LPARAM)&cds);
+        }
+        return;
+    }
     resetTyping();
     batchText(text.c_str(), (int)text.size());   // KEYEVENTF_UNICODE per UTF-16 unit: surrogate pairs arrive as one character
     flushBatch();

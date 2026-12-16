@@ -15,8 +15,11 @@ set_source_files_properties(third_party/tweetnacl.c PROPERTIES COMPILE_FLAGS "/w
 set_target_properties(lightkey PROPERTIES OUTPUT_NAME LightKey)
 target_include_directories(lightkey PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 target_compile_definitions(lightkey PRIVATE UNICODE _UNICODE LIGHTKEY_VERSION="${LIGHTKEY_VERSION}" LIGHTKEY_BUILD="${LIGHTKEY_BUILD}")
-target_link_libraries(lightkey PRIVATE lightkey_engine user32 shell32 gdi32 advapi32 imm32 psapi ole32 oleaut32 comctl32 gdiplus winhttp winmm d2d1 dwrite dwmapi normaliz version uuid)
-target_link_options(lightkey PRIVATE /MANIFEST:NO)
+target_link_libraries(lightkey PRIVATE lightkey_engine delayimp user32 shell32 gdi32 advapi32 imm32 psapi ole32 oleaut32 comctl32 gdiplus winhttp winmm d2d1 dwrite dwmapi normaliz version uuid)
+target_link_options(lightkey PRIVATE /MANIFEST:NO /OPT:REF /OPT:ICF
+  /DELAYLOAD:d2d1.dll /DELAYLOAD:dwrite.dll /DELAYLOAD:gdiplus.dll /DELAYLOAD:dwmapi.dll
+  /DELAYLOAD:comctl32.dll /DELAYLOAD:winhttp.dll /DELAYLOAD:winmm.dll
+  /DELAYLOAD:version.dll /DELAYLOAD:normaliz.dll /DELAYLOAD:ole32.dll /DELAYLOAD:oleaut32.dll)
 # Live test runner: a window with an edit control, types through SendInput while LightKey runs, reads the text back.
 add_executable(lightkey_livetest ../Tests/livetest.cpp Prefs.cpp)
 target_include_directories(lightkey_livetest PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})

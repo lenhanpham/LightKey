@@ -81,9 +81,14 @@ static std::wstring currentHost(IUIAutomation* uia, HWND w) {
     return host;
 }
 
-/// LightKey's own windows are in front: UI Automation calls into them wait on the main thread (the main window took ~30 s
-/// to show while it was busy), and there is no site or password field to read there.
-static bool ownWindowInFront(HWND w) { DWORD pid = 0; GetWindowThreadProcessId(w, &pid); return pid == GetCurrentProcessId(); }
+/// LightKey's own windows (including the out-of-process --ui helper) are in front: no site or password field to read there.
+static bool ownWindowInFront(HWND w) {
+    if (!w) return false;
+    DWORD pid = 0; GetWindowThreadProcessId(w, &pid);
+    if (pid == GetCurrentProcessId()) return true;
+    wchar_t cls[32] = {0};
+    return GetClassNameW(w, cls, 32) >= 8 && wcsncmp(cls, L"LightKey", 8) == 0;
+}
 
 /// A UI Automation client for the calling thread (COM is per thread), or null when it cannot be created.
 /// Windows 8+ gets timeouts, so a hung app costs the calling thread 2 s, not the default 20.
@@ -166,33 +171,18 @@ static std::vector<int> runtimeId(IUIAutomationElement* el) {
     return id;
 }
 
-/// The password thread: checks the focused control on every focus change and every second. Kept apart from the
-/// site thread so a slow address-bar read never delays the answer the keyboard hook waits for.
-static void runPassword() {
-    IUIAutomation* uia = nullptr;
-    FocusKey plainKey = {}; std::vector<int> plainId;   // the last element read as plain, and the triple it came with
-    for (;;) {
-        waitPumping(_wake, 1000);
-        unsigned long long seen = _focus.load();
-        // no UI Automation (yet): plain, as before this thread existed; retry rather than give up for good
-        if (!uia && !(uia = createUia())) { publishFocus(seen, FOCUS_ASSUMED_PLAIN); continue; }
-        if (ownWindowInFront(GetForegroundWindow())) { publishFocus(seen, FOCUS_ASSUMED_PLAIN); continue; }
-        IUIAutomationElement* el = nullptr; BOOL pw = FALSE;
-        if (FAILED(uia->GetFocusedElement(&el)) || !el) { publishFocus(seen, FOCUS_ASSUMED_PLAIN); continue; }
-        FocusKey key; { std::lock_guard<std::mutex> g(_focusMutex); key = _eventKey; }
-        el->get_CurrentIsPassword(&pw); std::vector<int> id = runtimeId(el); el->Release();
-        // only when no focus event came in meanwhile: then the triple and the element read belong together
-        if (((_focus.load() ^ seen) & ~(unsigned long long)FOCUS_STATE) == 0 && !id.empty()) {
-            if (key == plainKey && !plainId.empty() && id != plainId) {
-                std::lock_guard<std::mutex> g(_focusMutex);
-                if (_ambiguous.size() >= 64) _ambiguous.clear();   // hwnds get reused; a cleared triple is learned again
-                bool listed = false; for (const auto& a : _ambiguous) if (a == key) listed = true;
-                if (!listed) _ambiguous.push_back(key);
-            }
-            if (!pw) { plainKey = key; plainId = id; }
-        }
-        publishFocus(seen, pw ? FOCUS_PASSWORD : FOCUS_PLAIN);
-    }
+/// Fast-path password check for standard Win32 Edit/RichEdit controls without loading COM/UIAutomation.
+/// Returns: 1 = password, 0 = plain Win32 Edit, -1 = not a standard Win32 Edit (fall back to UIA).
+static int win32PasswordCheck(HWND hwnd) {
+    if (!hwnd || !IsWindow(hwnd)) return -1;
+    wchar_t cls[64] = {0};
+    if (!GetClassNameW(hwnd, cls, 64)) return -1;
+    if (_wcsicmp(cls, L"Edit") != 0 && _wcsnicmp(cls, L"RichEdit", 8) != 0 && _wcsicmp(cls, L"RICHEDIT50W") != 0) return -1;
+    if (GetWindowLongW(hwnd, GWL_STYLE) & ES_PASSWORD) return 1;
+    DWORD_PTR ch = 0;
+    if (SendMessageTimeoutW(hwnd, EM_GETPASSWORDCHAR, 0, 0, SMTO_ABORTIFHUNG | SMTO_BLOCK, 150, &ch))
+        return ch != 0 ? 1 : 0;
+    return -1;
 }
 
 // The site thread hands the host over here, with the window it was read from; WM_SITE carries no pointer the main
@@ -202,65 +192,93 @@ static std::wstring _host;
 static HWND _hostWindow = nullptr;
 std::wstring lastHost(HWND* window) { std::lock_guard<std::mutex> g(_hostMutex); *window = _hostWindow; return _host; }
 
-static HANDLE _siteWake = nullptr;               // settings changed (or start): wake the site thread now
 static std::atomic<bool> _siteEnabled{false};    // SmartSwitchPerSite && UseSmartSwitchKey, refreshed by reloadSettings()
 static HWND _owner = nullptr;
-static std::mutex _siteStartMutex;
-static bool _siteThreadStarted = false;
 
-/// The site thread: reads the active tab's host every second (the tab can change without any event we see) and
-/// tells the owner window with WM_SITE. Created on demand: no COM/UI Automation client while per-site memory is
-/// off, and that client is only made once a browser is actually in front.
-static void runSite(HWND owner) {
+/// Single consolidated worker thread for password checks and optional per-site memory (128 KB stack, single COM STA
+/// and single IUIAutomation client, lazily created only when Win32 fast-path cannot decide or a browser needs URL read).
+static DWORD WINAPI runWorker(LPVOID) {
     IUIAutomation* uia = nullptr;
+    FocusKey plainKey = {}; std::vector<int> plainId;
     HWND lastForeground = nullptr; DWORD lastPid = 0; bool lastBrowser = false;
+    ULONGLONG nextSiteCheck = 0;
     for (;;) {
-        waitPumping(_siteWake, 1000);
-        HWND w = GetForegroundWindow();
-        if (!_siteEnabled.load()) {
-            if (uia) { uia->Release(); uia = nullptr; }
-            if (ownWindowInFront(w)) continue;
-            { std::lock_guard<std::mutex> g(_hostMutex); _host.clear(); _hostWindow = w; }
-            PostMessageW(owner, WM_SITE, 0, 0);
-            continue;
+        waitPumping(_wake, 1000);
+        HWND fg = GetForegroundWindow();
+        unsigned long long seen = _focus.load();
+        if (ownWindowInFront(fg)) {
+            publishFocus(seen, FOCUS_ASSUMED_PLAIN);
+        } else {
+            FocusKey key; { std::lock_guard<std::mutex> g(_focusMutex); key = _eventKey; }
+            int fast = win32PasswordCheck(key.hwnd);
+            if (fast >= 0) {
+                publishFocus(seen, fast == 1 ? FOCUS_PASSWORD : FOCUS_PLAIN);
+            } else {
+                if (!uia) uia = createUia();
+                if (!uia) {
+                    publishFocus(seen, FOCUS_ASSUMED_PLAIN);
+                } else {
+                    IUIAutomationElement* el = nullptr; BOOL pw = FALSE;
+                    if (FAILED(uia->GetFocusedElement(&el)) || !el) {
+                        publishFocus(seen, FOCUS_ASSUMED_PLAIN);
+                    } else {
+                        el->get_CurrentIsPassword(&pw); std::vector<int> id = runtimeId(el); el->Release();
+                        if (((_focus.load() ^ seen) & ~(unsigned long long)FOCUS_STATE) == 0 && !id.empty()) {
+                            if (key == plainKey && !plainId.empty() && id != plainId) {
+                                std::lock_guard<std::mutex> g(_focusMutex);
+                                if (_ambiguous.size() >= 64) _ambiguous.clear();
+                                bool listed = false; for (const auto& a : _ambiguous) if (a == key) listed = true;
+                                if (!listed) _ambiguous.push_back(key);
+                            }
+                            if (!pw) { plainKey = key; plainId = id; }
+                        }
+                        publishFocus(seen, pw ? FOCUS_PASSWORD : FOCUS_PLAIN);
+                    }
+                }
+            }
         }
-        if (ownWindowInFront(w)) continue;
-        DWORD pid = 0; GetWindowThreadProcessId(w, &pid);
-        if (w != lastForeground || pid != lastPid) {
-            lastForeground = w; lastPid = pid;
-            lastBrowser = isBrowser(frontExe(w));
+        // Per-site memory (off by default, D15): only polled at most once per second when enabled
+        ULONGLONG now = GetTickCount64();
+        if (now >= nextSiteCheck) {
+            nextSiteCheck = now + 1000;
+            if (!_siteEnabled.load()) {
+                if (!ownWindowInFront(fg)) {
+                    bool hadHost = false;
+                    { std::lock_guard<std::mutex> g(_hostMutex); hadHost = !_host.empty(); _host.clear(); _hostWindow = fg; }
+                    if (hadHost && _owner) PostMessageW(_owner, WM_SITE, 0, 0);
+                }
+            } else if (!ownWindowInFront(fg)) {
+                DWORD pid = 0; GetWindowThreadProcessId(fg, &pid);
+                if (fg != lastForeground || pid != lastPid) {
+                    lastForeground = fg; lastPid = pid;
+                    lastBrowser = isBrowser(frontExe(fg));
+                }
+                std::wstring host;
+                if (lastBrowser) {
+                    if (!uia) uia = createUia();
+                    if (uia) host = currentHost(uia, fg);
+                }
+                { std::lock_guard<std::mutex> g(_hostMutex); _host = host; _hostWindow = fg; }
+                if (_owner) PostMessageW(_owner, WM_SITE, 0, 0);
+            }
         }
-        std::wstring host;
-        if (lastBrowser) {
-            if (!uia && !(uia = createUia())) continue;
-            host = currentHost(uia, w);
-        }
-        { std::lock_guard<std::mutex> g(_hostMutex); _host = host; _hostWindow = w; }
-        PostMessageW(owner, WM_SITE, 0, 0);   // the main thread's onSiteChanged skips an unchanged host
     }
-}
-
-static void ensureSiteThread() {
-    std::lock_guard<std::mutex> g(_siteStartMutex);
-    if (_siteThreadStarted || !_siteEnabled.load() || !_siteWake || !_owner) return;
-    std::thread(runSite, _owner).detach();
-    _siteThreadStarted = true;
+    return 0;
 }
 
 void reloadSettings() {
-    bool enabled = prefs::getInt(L"SmartSwitchPerSite", 1) != 0 && prefs::getInt(L"UseSmartSwitchKey", 1) != 0;
+    bool enabled = prefs::getInt(L"SmartSwitchPerSite", 0) != 0 && prefs::getInt(L"UseSmartSwitchKey", 1) != 0;
     _siteEnabled.store(enabled);
-    if (_siteWake) SetEvent(_siteWake);
-    if (enabled) ensureSiteThread();
+    if (_wake) SetEvent(_wake);
 }
 
 void start(HWND owner) {
     if (_wake) return;
     _owner = owner;
-    _wake = CreateEventW(nullptr, FALSE, TRUE, nullptr);        // signaled: the first password check runs right away
-    _siteWake = CreateEventW(nullptr, FALSE, TRUE, nullptr);    // signaled: the first site read runs right away
-    std::thread(runPassword).detach();
-    reloadSettings();                                           // starts the site thread only when per-site memory is on
+    _wake = CreateEventW(nullptr, FALSE, TRUE, nullptr);        // signaled: the first check runs right away
+    reloadSettings();
+    HANDLE t = CreateThread(nullptr, 128 * 1024, runWorker, nullptr, STACK_SIZE_PARAM_IS_A_RESERVATION, nullptr);
+    if (t) CloseHandle(t);
 }
 
 }}

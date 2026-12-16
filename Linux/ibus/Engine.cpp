@@ -6,20 +6,24 @@
 #include <ibus.h>
 #include <glib.h>
 #include <glib-unix.h>
-#include <gst/gst.h>
+#ifdef __GLIBC__
+#include <malloc.h>
+#endif
 #include <string>
+#include <vector>
 #include <algorithm>
 #include <cstring>
 #include <cstdlib>
+#include <cstdio>
 #include <unistd.h>
 #include <ctime>
 #include <glob.h>
+#include <dirent.h>
 #include "Core.h"
 #include "Prefs.h"
 #include "Crash.h"
 #include "KeyMap.h"
 #include "Surrounding.h"
-#include "AppInfo.h"
 #ifdef LIGHTKEY_HAVE_X11
 #include <X11/Xlib.h>
 #include <X11/Xatom.h>
@@ -103,19 +107,93 @@ static void outControlKey(Uint16 key, bool shift) {
     ibus_engine_forward_key_event(IBUS_ENGINE(_active), ks, hw, st); ibus_engine_forward_key_event(IBUS_ENGINE(_active), ks, hw, st | IBUS_RELEASE_MASK);
 }
 // The switch sound (Tony picked "sparkle"): two tiny notes, rising into Vietnamese, falling into English. The same
-// files as the Mac app (App/Resources/Sounds/*.caf → Linux/sounds/*.wav), played in-process with GStreamer so the
-// sound follows the key with no process start; a system bell when GStreamer can't play them.
-static GstElement* _player = nullptr;
+// files as the Mac app (App/Resources/Sounds/*.caf → Linux/sounds/*.wav), played via a lightweight CLI player
+// (pw-play / paplay / aplay, falling back to canberra-gtk-play) so the resident IBus daemon never loads GStreamer.
 static void outSwitchSound(int language) {
+    static std::string player;
+    static bool checked = false;
+    if (!checked) {
+        checked = true;
+        for (const char* p : {"pw-play", "paplay", "aplay"}) {
+            gchar* found = g_find_program_in_path(p);
+            if (found) { player = found; g_free(found); break; }
+        }
+    }
     std::string file = std::string(LIGHTKEY_DATADIR) + "/sounds/" + (language == 1 ? "SwitchToVietnamese.wav" : "SwitchToEnglish.wav");
-    if (!_player) _player = gst_element_factory_make("playbin", "lightkey-sound");
-    if (_player && g_file_test(file.c_str(), G_FILE_TEST_EXISTS)) {
-        gst_element_set_state(_player, GST_STATE_NULL);
-        gchar* uri = g_filename_to_uri(file.c_str(), nullptr, nullptr); g_object_set(_player, "uri", uri, nullptr); g_free(uri);
-        if (gst_element_set_state(_player, GST_STATE_PLAYING) != GST_STATE_CHANGE_FAILURE) return;
+    if (!player.empty() && g_file_test(file.c_str(), G_FILE_TEST_EXISTS)) {
+        gchar* argv[] = {(gchar*)player.c_str(), (gchar*)file.c_str(), nullptr};
+        if (g_spawn_async(nullptr, argv, nullptr, (GSpawnFlags)(G_SPAWN_STDOUT_TO_DEV_NULL | G_SPAWN_STDERR_TO_DEV_NULL), nullptr, nullptr, nullptr, nullptr)) return;
     }
     gchar* argv[] = {(gchar*)"canberra-gtk-play", (gchar*)"-i", (gchar*)"bell", nullptr};
     g_spawn_async(nullptr, argv, nullptr, (GSpawnFlags)(G_SPAWN_SEARCH_PATH | G_SPAWN_STDOUT_TO_DEV_NULL | G_SPAWN_STDERR_TO_DEV_NULL), nullptr, nullptr, nullptr, nullptr);
+}
+
+// Lightweight .desktop display-name lookup for the panel menu item (avoids g_app_info_get_all() + GIcon retention
+// in the resident daemon; caches up to 32 class->name pairs).
+static std::string lowerAscii(const std::string& s) {
+    std::string o = s;
+    for (char& c : o) if (c >= 'A' && c <= 'Z') c += 32;
+    return o;
+}
+static std::string desktopDisplayName(const std::string& cls) {
+    if (cls.empty()) return "";
+    static std::vector<std::pair<std::string, std::string>> cache;
+    std::string key = lowerAscii(cls);
+    for (const auto& kv : cache) if (kv.first == key) return kv.second;
+
+    std::vector<std::string> dirs;
+    if (const char* xdg = getenv("XDG_DATA_HOME"); xdg && *xdg) dirs.push_back(std::string(xdg) + "/applications");
+    else if (const char* home = getenv("HOME"); home && *home) dirs.push_back(std::string(home) + "/.local/share/applications");
+    const char* sys = getenv("XDG_DATA_DIRS");
+    std::string sysDirs = (sys && *sys) ? sys : "/usr/local/share:/usr/share";
+    for (size_t a = 0; a <= sysDirs.size(); ) {
+        size_t b = sysDirs.find(':', a); if (b == std::string::npos) b = sysDirs.size();
+        if (b > a) dirs.push_back(sysDirs.substr(a, b - a) + "/applications");
+        a = b + 1;
+    }
+
+    std::string best; int bestRank = 99;
+    std::string tail = key; if (size_t dot = tail.rfind('.'); dot != std::string::npos) tail = tail.substr(dot + 1);
+    for (const auto& dir : dirs) {
+        DIR* d = opendir(dir.c_str()); if (!d) continue;
+        while (dirent* ent = readdir(d)) {
+            const char* fn = ent->d_name; size_t fl = strlen(fn);
+            if (fl <= 8 || strcmp(fn + fl - 8, ".desktop") != 0) continue;
+            std::string idBase = lowerAscii(std::string(fn, fl - 8));
+            FILE* f = fopen((dir + "/" + fn).c_str(), "r"); if (!f) continue;
+            bool inEntry = false; std::string name, wm, execBase;
+            char line[512];
+            while (fgets(line, sizeof line, f)) {
+                size_t len = strlen(line); while (len > 0 && (line[len - 1] == '\n' || line[len - 1] == '\r')) line[--len] = 0;
+                if (line[0] == '[') { inEntry = (strcmp(line, "[Desktop Entry]") == 0); if (!inEntry && !name.empty()) break; continue; }
+                if (!inEntry) continue;
+                if (strncmp(line, "Name=", 5) == 0 && name.empty()) name = line + 5;
+                else if (strncmp(line, "StartupWMClass=", 15) == 0) wm = lowerAscii(line + 15);
+                else if (strncmp(line, "Exec=", 5) == 0 && execBase.empty()) {
+                    const char* p = line + 5; while (*p == ' ') p++;
+                    const char* q = p; while (*q && *q != ' ') q++;
+                    std::string ex(p, q - p); size_t sl = ex.rfind('/'); if (sl != std::string::npos) ex = ex.substr(sl + 1);
+                    ex = lowerAscii(ex);
+                    if (ex != "env" && ex != "flatpak" && ex != "sh" && ex != "bash" && ex != "snap") execBase = ex;
+                }
+            }
+            fclose(f);
+            if (name.empty()) continue;
+            int rank = 99;
+            if (!wm.empty() && wm == key) rank = 1;
+            else if (idBase == key) rank = 2;
+            else if (size_t dot = idBase.rfind('.'); dot != std::string::npos && idBase.substr(dot + 1) == key) rank = 3;
+            else if (!execBase.empty() && execBase == key) rank = 4;
+            else if (!tail.empty() && (execBase == tail || wm == tail)) rank = 5;
+            if (rank < bestRank) { bestRank = rank; best = name; if (rank == 1) break; }
+        }
+        closedir(d);
+        if (bestRank == 1) break;
+    }
+    if (best.empty()) best = cls;
+    if (cache.size() >= 32) cache.erase(cache.begin());
+    cache.push_back({key, best});
+    return best;
 }
 static void launchSettings(const char* arg, const char* arg2 = nullptr);
 // The emoji picker is a window of lightkey-settings (--emoji). It takes the keyboard focus, so the engine sees a
@@ -180,7 +258,7 @@ static void updateAppProp(LightKeyEngine* e, bool now) {
     if (*e->appShown == key) return;
     if (!now) { if (!_appPropIdle) _appPropIdle = g_idle_add([](gpointer) -> gboolean { _appPropIdle = 0; updateAppProp(_active, true); return G_SOURCE_REMOVE; }, nullptr); return; }
     *e->appShown = key;
-    std::string name = app.empty() ? "" : apps::displayName(app);
+    std::string name = app.empty() ? "" : desktopDisplayName(app);
     bool showAuto = !app.empty() && !excluded, showExcl = !app.empty() && excluded;
     ibus_property_set_label(e->pAppAuto, ibus_text_new_from_string(("Tự chuyển ở " + name).c_str()));
     ibus_property_set_state(e->pAppAuto, on ? PROP_STATE_CHECKED : PROP_STATE_UNCHECKED);
@@ -292,7 +370,12 @@ static void lightkey_focus_in(IBusEngine* engine) {
 static void lightkey_focus_out(IBusEngine* engine) { _pre.clear(); core::click(); if (_active == (LightKeyEngine*)engine) _active = nullptr; }   // the app keeps the pre-edit (COMMIT mode)
 static void lightkey_reset(IBusEngine* engine) { if (!_pre.empty()) { _pre.clear(); core::click(); return; } if (g_get_monotonic_time() - _lastOutputUs < 300000) return; core::click(); }   // a reset with pre-edit: the app kept it (COMMIT mode) and the cursor moved   // a reset caused by our own key/commit is not a click
 static void lightkey_enable(IBusEngine* engine) { LightKeyEngine* e = (LightKeyEngine*)engine; e->enabled = TRUE; ibus_engine_get_surrounding_text(engine, nullptr, nullptr, nullptr); }
-static void lightkey_disable(IBusEngine* engine) { ((LightKeyEngine*)engine)->enabled = FALSE; core::flushTypingLog(); }
+static void lightkey_disable(IBusEngine* engine) {
+    ((LightKeyEngine*)engine)->enabled = FALSE; core::flushTypingLog();
+#ifdef __GLIBC__
+    malloc_trim(0);
+#endif
+}
 static void lightkey_set_capabilities(IBusEngine* engine, guint caps) { ((LightKeyEngine*)engine)->caps = caps; }
 static void lightkey_set_surrounding_text(IBusEngine* engine, IBusText* text, guint cursor, guint anchor) {
     if ((LightKeyEngine*)engine == _active && !_surroundingSeen) { flushPre(); _surroundingSeen = true; }   // the app reports its text: direct mode from now on
@@ -312,8 +395,18 @@ static void lightkey_property_activate(IBusEngine* engine, const gchar* name, gu
     else if (!strcmp(name, "about")) launchSettings("--about");
     updateLangProp(e);
 }
+static void lightkey_engine_finalize(GObject* obj) {
+    LightKeyEngine* e = (LightKeyEngine*)obj;
+    if (_active == e) _active = nullptr;
+    delete e->appShown; e->appShown = nullptr;
+    for (IBusProperty** p : {&e->pLang, &e->pAuto, &e->pAppAuto, &e->pAppExcluded, &e->pOpen, &e->pGuide, &e->pFeedback, &e->pUpdate, &e->pAbout, &e->pLog})
+        g_clear_object(p);
+    g_clear_object(&e->props);
+    G_OBJECT_CLASS(_parentClass)->finalize(obj);
+}
 static void lightkey_engine_init(LightKeyEngine* e) { e->caps = 0; e->enabled = FALSE; e->shown = 0; e->appShown = new std::string(); buildProps(e); }
 static void lightkey_engine_class_init(LightKeyEngineClass* klass) {
+    G_OBJECT_CLASS(klass)->finalize = lightkey_engine_finalize;
     IBusEngineClass* c = IBUS_ENGINE_CLASS(klass);
     _parentClass = IBUS_ENGINE_CLASS(g_type_class_peek_parent(klass));
     c->set_surrounding_text = lightkey_set_surrounding_text;
@@ -353,10 +446,14 @@ static gboolean onFlush(gpointer) { core::flushTypingLog(); return TRUE; }
 static void onBusDisconnected(IBusBus*, gpointer) { core::shutdown(); ibus_quit(); }
 
 int main(int argc, char** argv) {
+#ifdef __GLIBC__
+    mallopt(M_ARENA_MAX, 2);
+    mallopt(M_TRIM_THRESHOLD, 64 * 1024);
+#endif
     bool ibusMode = false; for (int i = 1; i < argc; i++) if (!strcmp(argv[i], "--ibus")) ibusMode = true;
     crash::install(LIGHTKEY_VERSION);   // first: a crash anywhere after this leaves a report
     if (const char* t = getenv("LIGHTKEY_CRASH_SELFTEST")) if (*t) crash::selfTest(t);   // testing: LIGHTKEY_CRASH_SELFTEST=segv|abort
-    ibus_init(); gst_init(nullptr, nullptr);
+    ibus_init();
     core::init(core::Output{outBackspaces, outText, outControlKey, outSwitchSound, outOpenEmoji});
     _bus = ibus_bus_new();
     if (!ibus_bus_is_connected(_bus)) { fprintf(stderr, "lightkey: cannot connect to the IBus daemon\n"); return 1; }
@@ -371,12 +468,14 @@ int main(int argc, char** argv) {
     }
     GFile* dir = g_file_new_for_path(prefs::configDir().c_str()); g_mkdir_with_parents(prefs::configDir().c_str(), 0700);
     GFileMonitor* mon = g_file_monitor_directory(dir, G_FILE_MONITOR_WATCH_MOVES, nullptr, nullptr); if (mon) g_signal_connect(mon, "changed", G_CALLBACK(onSettingsChanged), nullptr);
-    GFile* sf = g_file_new_for_path(prefs::settingsPath().c_str());
-    GFileMonitor* fmon = g_file_monitor_file(sf, G_FILE_MONITOR_WATCH_MOVES, nullptr, nullptr); if (fmon) g_signal_connect(fmon, "changed", G_CALLBACK(onSettingsChanged), nullptr);
+    g_object_unref(dir);
     g_timeout_add(1000, [](gpointer) -> gboolean { core::pollSettingsFile(); readCommand(); return TRUE; }, nullptr);   // belt and braces: mtime poll + command file
     g_timeout_add_seconds(10, onFlush, nullptr);
     g_timeout_add_seconds(8, onCrashCheck, nullptr);
     g_timeout_add_seconds(90, [](gpointer) -> gboolean { onUpdateTick(nullptr); g_timeout_add_seconds(3600, onUpdateTick, nullptr); return FALSE; }, nullptr);
+#ifdef __GLIBC__
+    malloc_trim(0);
+#endif
     ibus_main();
     core::shutdown();
     return 0;

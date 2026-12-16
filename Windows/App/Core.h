@@ -45,4 +45,16 @@ std::wstring typingLogPath();
 void flushTypingLog();
 void clearTypingLog();
 
+/// Out-of-process UI helper mode (--ui): core::* calls forward via IPC to the resident LightKeyTray window.
+void setUiHelperMode(bool on);
+static const UINT WM_LIGHTKEY_GETLANG      = WM_APP + 20;
+static const UINT WM_LIGHTKEY_SETLANG_USER = WM_APP + 21;
+static const UINT WM_LIGHTKEY_RESET_TYPING = WM_APP + 22;
+static const UINT WM_LIGHTKEY_FLUSH_LOG    = WM_APP + 23;
+static const UINT WM_LIGHTKEY_CLEAR_LOG    = WM_APP + 24;
+static const UINT WM_LIGHTKEY_EMOJI_STATE  = WM_APP + 25;
+static const UINT WM_LIGHTKEY_LANG_CHANGED = WM_APP + 26;
+static const UINT WM_LIGHTKEY_UI_SHOW      = WM_APP + 27;
+static const ULONG_PTR COPYDATA_INSERT_TEXT = 0x4C4B454D;   // "LKEM"
+
 }} // namespace

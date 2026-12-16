@@ -25,9 +25,6 @@ extern vector<vector<Uint16>> _endConsonantTable;
 extern vector<Uint16> _standaloneWbad;
 extern vector<vector<Uint16>> _doubleWAllowed;
 
-extern map<Uint32, vector<Uint16>> _unicodeTable;
-
-extern map<Uint32, Uint32> _characterMap;
-
+extern Uint16 unicodeTableLookup(Uint32 key, int index);
 extern Uint16 keyCodeToCharacter(const Uint32& keyCode);
 #endif /* Vietnamese_h */

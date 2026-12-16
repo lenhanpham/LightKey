@@ -121,13 +121,20 @@ static bool newestInFeed(const std::string& xml, Release& best) {
     }
     return any;
 }
-/// Sparkle's EdDSA signature: ed25519 over the whole file, base64.
-static bool verify(const std::vector<unsigned char>& file, const std::wstring& sigB64) {
+/// Sparkle's EdDSA signature: ed25519 over the whole file, base64. Takes ownership of file bytes to avoid 3x peak RAM.
+static bool verify(std::vector<unsigned char>& file, const std::wstring& sigB64) {
     std::vector<unsigned char> sig = b64decode(narrow(sigB64)), pk = b64decode(PUBKEY_B64);
     if (sig.size() != 64 || pk.size() != 32) return false;
-    std::vector<unsigned char> sm(sig); sm.insert(sm.end(), file.begin(), file.end());
+    std::vector<unsigned char> sm;
+    sm.reserve(64 + file.size());
+    sm.insert(sm.end(), sig.begin(), sig.end());
+    sm.insert(sm.end(), file.begin(), file.end());
+    std::vector<unsigned char>().swap(file);   // free download buffer before allocating verify output
     std::vector<unsigned char> m(sm.size()); unsigned long long mlen = 0;
-    return crypto_sign_open(m.data(), &mlen, sm.data(), sm.size(), pk.data()) == 0;
+    bool ok = crypto_sign_open(m.data(), &mlen, sm.data(), sm.size(), pk.data()) == 0;
+    std::vector<unsigned char>().swap(sm);
+    if (ok) { m.resize((size_t)mlen); file.swap(m); }
+    return ok;
 }
 static std::wstring updatesDir() { std::wstring d = prefs::appDataDir() + L"\\updates"; CreateDirectoryW(d.c_str(), nullptr); return d; }
 static std::wstring installerPath(const Release& r) { return updatesDir() + L"\\LightKey-" + r.version + L"-" + ARCH + L"-Setup.exe"; }
@@ -199,17 +206,22 @@ void onEvent(WPARAM ev) {
 }
 
 static const UINT_PTR TIMER_UPDATE = 0x7001;
+static const UINT_PTR TIMER_STARTUP_UPDATE = 0x7002;
 static void CALLBACK timerProc(HWND, UINT, UINT_PTR, DWORD) {
     if (!prefs::getInt(L"AutoUpdate", 1)) return;
     int last = prefs::getInt(L"LastUpdateCheck", 0);
     if (time(nullptr) - last >= 24 * 3600) check(false);
+}
+static void CALLBACK startupTimerProc(HWND h, UINT, UINT_PTR id, DWORD) {
+    KillTimer(h, id);
+    timerProc(h, WM_TIMER, TIMER_UPDATE, 0);
 }
 void start(HWND owner) {
     _owner = owner;
     _pendingPath = prefs::getString(L"PendingUpdatePath", L"");
     if (!_pendingPath.empty() && GetFileAttributesW(_pendingPath.c_str()) == INVALID_FILE_ATTRIBUTES) forgetPending();
     SetTimer(owner, TIMER_UPDATE, 60 * 60 * 1000, timerProc);                  // hourly: is a daily check due?
-    std::thread([] { Sleep(20000); if (prefs::getInt(L"AutoUpdate", 1) && time(nullptr) - prefs::getInt(L"LastUpdateCheck", 0) >= 24 * 3600) check(false); }).detach();
+    SetTimer(owner, TIMER_STARTUP_UPDATE, 20000, startupTimerProc);            // one-shot 20s startup check (no idle thread)
 }
 void checkNow(HWND owner) { _owner = owner; check(true); }
 bool installPendingAndQuit() {

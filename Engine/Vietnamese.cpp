@@ -7,7 +7,6 @@
 //
 
 #include "Vietnamese.h"
-#include "iostream"
 using namespace std;
 
 //unicode
@@ -392,97 +391,91 @@ vector<vector<Uint16>> _doubleWAllowed = {
 };
 
 
-/* Unicode (precomposed) characters for each key with its tone/mark. */
-map<Uint32, vector<Uint16>> _unicodeTable = {
-        //{keyCode, {CAPS_CHAR,    NORMAL_CHAR,     CAPS_W_CHAR,     NORMAL_W_CHAR}}
-        //KEY_A,            {Â, â, Ă, ă, Á, á, À, à, Ả, ả, Ã, ã, Ạ, ạ
-        { KEY_A,            {0x00C2, 0x00E2, 0x0102, 0x0103, 0x00C1, 0x00E1, 0x00C0, 0x00E0, 0x1EA2, 0x1EA3, 0x00C3, 0x00E3, 0x1EA0, 0x1EA1}},
-        { KEY_O,            {0x00D4, 0x00F4, 0x01A0, 0x01A1, 0x00D3, 0x00F3, 0x00D2, 0x00F2, 0x1ECE, 0x1ECF, 0x00D5, 0x00F5, 0x1ECC, 0x1ECD}},
-        { KEY_U,            {0x0000, 0x0000, 0x01AF, 0x01B0, 0x00DA, 0x00FA, 0x00D9, 0x00F9, 0x1EE6, 0x1EE7, 0x0168, 0x0169, 0x1EE4, 0x1EE5}},
-        { KEY_E,            {0x00CA, 0x00EA, 0x0000, 0x0000, 0x00C9, 0x00E9, 0x00C8, 0x00E8, 0x1EBA, 0x1EBB, 0x1EBC, 0x1EBD, 0x1EB8, 0x1EB9}},
-        { KEY_D,            {0x0110, 0x0111}},
-                                //Ấ, ấ, Ầ, ầ, Ẩ, ẩ, Ẫ, ẫ, Ậ, ậ ,
-        { KEY_A|TONE_MASK,  {0x1EA4, 0x1EA5, 0x1EA6, 0x1EA7, 0x1EA8, 0x1EA9, 0x1EAA, 0x1EAB, 0x1EAC, 0x1EAD}},
-                               // Ắ, ắ, Ằ, ằ, Ẳ, ẳ, Ẵ, ẵ, Ặ, ặ
-        { KEY_A|TONEW_MASK, {0x1EAE, 0x1EAF, 0x1EB0, 0x1EB1, 0x1EB2, 0x1EB3, 0x1EB4, 0x1EB5, 0x1EB6, 0x1EB7}},
-        { KEY_O|TONE_MASK,  {0x1ED0, 0x1ED1, 0x1ED2, 0x1ED3, 0x1ED4, 0x1ED5, 0x1ED6, 0x1ED7, 0x1ED8, 0x1ED9}},
-        { KEY_O|TONEW_MASK, {0x1EDA, 0x1EDB, 0x1EDC, 0x1EDD, 0x1EDE, 0x1EDF, 0x1EE0, 0x1EE1, 0x1EE2, 0x1EE3}},
-        { KEY_U|TONEW_MASK, {0x1EE8, 0x1EE9, 0x1EEA, 0x1EEB, 0x1EEC, 0x1EED, 0x1EEE, 0x1EEF, 0x1EF0, 0x1EF1}},
-        { KEY_E|TONE_MASK,  {0x1EBE, 0x1EBF, 0x1EC0, 0x1EC1, 0x1EC2, 0x1EC3, 0x1EC4, 0x1EC5, 0x1EC6, 0x1EC7}},
-        { KEY_I,            {0x00CD, 0x00ED, 0x00CC, 0x00EC, 0x1EC8, 0x1EC9, 0x128, 0x129, 0x1ECA, 0x1ECB}},
-        { KEY_Y,            {0x00DD, 0x00FD, 0x1EF2, 0x1EF3, 0x1EF6, 0x1EF7, 0x1EF8, 0x1EF9, 0x1EF4, 0x1EF5}},
-};
-
-// sắc, huyền, hỏi, ngã, nặng - for Unicode Compound
-
-//for quick telex
-
-map<Uint32, Uint32> _characterMap = {
-    {'a', KEY_A}, {'A', KEY_A|CAPS_MASK},
-    {'b', KEY_B}, {'B', KEY_B|CAPS_MASK},
-    {'c', KEY_C}, {'C', KEY_C|CAPS_MASK},
-    {'d', KEY_D}, {'D', KEY_D|CAPS_MASK},
-    {'e', KEY_E}, {'E', KEY_E|CAPS_MASK},
-    {'f', KEY_F}, {'F', KEY_F|CAPS_MASK},
-    {'g', KEY_G}, {'G', KEY_G|CAPS_MASK},
-    {'h', KEY_H}, {'H', KEY_H|CAPS_MASK},
-    {'i', KEY_I}, {'I', KEY_I|CAPS_MASK},
-    {'j', KEY_J}, {'J', KEY_J|CAPS_MASK},
-    {'k', KEY_K}, {'K', KEY_K|CAPS_MASK},
-    {'l', KEY_L}, {'L', KEY_L|CAPS_MASK},
-    {'m', KEY_M}, {'M', KEY_M|CAPS_MASK},
-    {'n', KEY_N}, {'N', KEY_N|CAPS_MASK},
-    {'o', KEY_O}, {'O', KEY_O|CAPS_MASK},
-    {'p', KEY_P}, {'P', KEY_P|CAPS_MASK},
-    {'q', KEY_Q}, {'Q', KEY_Q|CAPS_MASK},
-    {'r', KEY_R}, {'R', KEY_R|CAPS_MASK},
-    {'s', KEY_S}, {'S', KEY_S|CAPS_MASK},
-    {'t', KEY_T}, {'T', KEY_T|CAPS_MASK},
-    {'u', KEY_U}, {'U', KEY_U|CAPS_MASK},
-    {'v', KEY_V}, {'V', KEY_V|CAPS_MASK},
-    {'w', KEY_W}, {'W', KEY_W|CAPS_MASK},
-    {'x', KEY_X}, {'X', KEY_X|CAPS_MASK},
-    {'y', KEY_Y}, {'Y', KEY_Y|CAPS_MASK},
-    {'z', KEY_Z}, {'Z', KEY_Z|CAPS_MASK},
-    {'1', KEY_1}, {'!', KEY_1|CAPS_MASK},
-    {'2', KEY_2}, {'@', KEY_2|CAPS_MASK},
-    {'3', KEY_3}, {'#', KEY_3|CAPS_MASK},
-    {'4', KEY_4}, {'$', KEY_4|CAPS_MASK},
-    {'5', KEY_5}, {'%', KEY_5|CAPS_MASK},
-    {'6', KEY_6}, {'^', KEY_6|CAPS_MASK},
-    {'7', KEY_7}, {'&', KEY_7|CAPS_MASK},
-    {'8', KEY_8}, {'*', KEY_8|CAPS_MASK},
-    {'9', KEY_9}, {'(', KEY_9|CAPS_MASK},
-    {'0', KEY_0}, {')', KEY_0|CAPS_MASK},
-    {'`', KEY_BACKQUOTE}, {'~', KEY_BACKQUOTE|CAPS_MASK},
-    {'-', KEY_MINUS}, {'_', KEY_MINUS|CAPS_MASK},
-    {'=', KEY_EQUALS}, {'+', KEY_EQUALS|CAPS_MASK},
-    {'[', KEY_LEFT_BRACKET}, {'{', KEY_LEFT_BRACKET|CAPS_MASK},
-    {']', KEY_RIGHT_BRACKET}, {'}', KEY_RIGHT_BRACKET|CAPS_MASK},
-    {'\\', KEY_BACK_SLASH}, {'|', KEY_BACK_SLASH|CAPS_MASK},
-    {';', KEY_SEMICOLON}, {':', KEY_SEMICOLON|CAPS_MASK},
-    {'\'', KEY_QUOTE}, {'"', KEY_QUOTE|CAPS_MASK},
-    {',', KEY_COMMA}, {'<', KEY_COMMA|CAPS_MASK},
-    {'.', KEY_DOT}, {'>', KEY_DOT|CAPS_MASK},
-    {'/', KEY_SLASH}, {'?', KEY_SLASH|CAPS_MASK},
-    {' ', KEY_SPACE}
-};
-
-map<Uint32, Uint32> _keyCodeToChar;
-
-void initKeyCodeToChar() {
-    _keyCodeToChar.clear();
-    for (std::map<Uint32, Uint32>::iterator it = _characterMap.begin(); it != _characterMap.end(); ++it) {
-        _keyCodeToChar[it->second] = it->first;
+/* Unicode (precomposed) characters for each key with its tone/mark (zero-heap flat lookup). */
+Uint16 unicodeTableLookup(Uint32 key, int index) {
+    static const Uint16 kA[14]  = {0x00C2, 0x00E2, 0x0102, 0x0103, 0x00C1, 0x00E1, 0x00C0, 0x00E0, 0x1EA2, 0x1EA3, 0x00C3, 0x00E3, 0x1EA0, 0x1EA1};
+    static const Uint16 kO[14]  = {0x00D4, 0x00F4, 0x01A0, 0x01A1, 0x00D3, 0x00F3, 0x00D2, 0x00F2, 0x1ECE, 0x1ECF, 0x00D5, 0x00F5, 0x1ECC, 0x1ECD};
+    static const Uint16 kU[14]  = {0x0000, 0x0000, 0x01AF, 0x01B0, 0x00DA, 0x00FA, 0x00D9, 0x00F9, 0x1EE6, 0x1EE7, 0x0168, 0x0169, 0x1EE4, 0x1EE5};
+    static const Uint16 kE[14]  = {0x00CA, 0x00EA, 0x0000, 0x0000, 0x00C9, 0x00E9, 0x00C8, 0x00E8, 0x1EBA, 0x1EBB, 0x1EBC, 0x1EBD, 0x1EB8, 0x1EB9};
+    static const Uint16 kD[2]   = {0x0110, 0x0111};
+    static const Uint16 kAT[10] = {0x1EA4, 0x1EA5, 0x1EA6, 0x1EA7, 0x1EA8, 0x1EA9, 0x1EAA, 0x1EAB, 0x1EAC, 0x1EAD};
+    static const Uint16 kAW[10] = {0x1EAE, 0x1EAF, 0x1EB0, 0x1EB1, 0x1EB2, 0x1EB3, 0x1EB4, 0x1EB5, 0x1EB6, 0x1EB7};
+    static const Uint16 kOT[10] = {0x1ED0, 0x1ED1, 0x1ED2, 0x1ED3, 0x1ED4, 0x1ED5, 0x1ED6, 0x1ED7, 0x1ED8, 0x1ED9};
+    static const Uint16 kOW[10] = {0x1EDA, 0x1EDB, 0x1EDC, 0x1EDD, 0x1EDE, 0x1EDF, 0x1EE0, 0x1EE1, 0x1EE2, 0x1EE3};
+    static const Uint16 kUW[10] = {0x1EE8, 0x1EE9, 0x1EEA, 0x1EEB, 0x1EEC, 0x1EED, 0x1EEE, 0x1EEF, 0x1EF0, 0x1EF1};
+    static const Uint16 kET[10] = {0x1EBE, 0x1EBF, 0x1EC0, 0x1EC1, 0x1EC2, 0x1EC3, 0x1EC4, 0x1EC5, 0x1EC6, 0x1EC7};
+    static const Uint16 kI[10]  = {0x00CD, 0x00ED, 0x00CC, 0x00EC, 0x1EC8, 0x1EC9, 0x128,  0x129,  0x1ECA, 0x1ECB};
+    static const Uint16 kY[10]  = {0x00DD, 0x00FD, 0x1EF2, 0x1EF3, 0x1EF6, 0x1EF7, 0x1EF8, 0x1EF9, 0x1EF4, 0x1EF5};
+    if (index < 0) return 0;
+    switch (key) {
+        case KEY_A:            return index < 14 ? kA[index]  : 0;
+        case KEY_O:            return index < 14 ? kO[index]  : 0;
+        case KEY_U:            return index < 14 ? kU[index]  : 0;
+        case KEY_E:            return index < 14 ? kE[index]  : 0;
+        case KEY_D:            return index < 2  ? kD[index]  : 0;
+        case KEY_A|TONE_MASK:  return index < 10 ? kAT[index] : 0;
+        case KEY_A|TONEW_MASK: return index < 10 ? kAW[index] : 0;
+        case KEY_O|TONE_MASK:  return index < 10 ? kOT[index] : 0;
+        case KEY_O|TONEW_MASK: return index < 10 ? kOW[index] : 0;
+        case KEY_U|TONEW_MASK: return index < 10 ? kUW[index] : 0;
+        case KEY_E|TONE_MASK:  return index < 10 ? kET[index] : 0;
+        case KEY_I:            return index < 10 ? kI[index]  : 0;
+        case KEY_Y:            return index < 10 ? kY[index]  : 0;
+        default:               return 0;
     }
 }
 
 Uint16 keyCodeToCharacter(const Uint32& keyCode) {
-    if (_keyCodeToChar.size() == 0) { //init data if it is empty
-        initKeyCodeToChar();
+    bool caps = (keyCode & CAPS_MASK) != 0;
+    switch (keyCode & ~CAPS_MASK) {
+        case KEY_A: return caps ? 'A' : 'a';
+        case KEY_B: return caps ? 'B' : 'b';
+        case KEY_C: return caps ? 'C' : 'c';
+        case KEY_D: return caps ? 'D' : 'd';
+        case KEY_E: return caps ? 'E' : 'e';
+        case KEY_F: return caps ? 'F' : 'f';
+        case KEY_G: return caps ? 'G' : 'g';
+        case KEY_H: return caps ? 'H' : 'h';
+        case KEY_I: return caps ? 'I' : 'i';
+        case KEY_J: return caps ? 'J' : 'j';
+        case KEY_K: return caps ? 'K' : 'k';
+        case KEY_L: return caps ? 'L' : 'l';
+        case KEY_M: return caps ? 'M' : 'm';
+        case KEY_N: return caps ? 'N' : 'n';
+        case KEY_O: return caps ? 'O' : 'o';
+        case KEY_P: return caps ? 'P' : 'p';
+        case KEY_Q: return caps ? 'Q' : 'q';
+        case KEY_R: return caps ? 'R' : 'r';
+        case KEY_S: return caps ? 'S' : 's';
+        case KEY_T: return caps ? 'T' : 't';
+        case KEY_U: return caps ? 'U' : 'u';
+        case KEY_V: return caps ? 'V' : 'v';
+        case KEY_W: return caps ? 'W' : 'w';
+        case KEY_X: return caps ? 'X' : 'x';
+        case KEY_Y: return caps ? 'Y' : 'y';
+        case KEY_Z: return caps ? 'Z' : 'z';
+        case KEY_1: return caps ? '!' : '1';
+        case KEY_2: return caps ? '@' : '2';
+        case KEY_3: return caps ? '#' : '3';
+        case KEY_4: return caps ? '$' : '4';
+        case KEY_5: return caps ? '%' : '5';
+        case KEY_6: return caps ? '^' : '6';
+        case KEY_7: return caps ? '&' : '7';
+        case KEY_8: return caps ? '*' : '8';
+        case KEY_9: return caps ? '(' : '9';
+        case KEY_0: return caps ? ')' : '0';
+        case KEY_BACKQUOTE:     return caps ? '~' : '`';
+        case KEY_MINUS:         return caps ? '_' : '-';
+        case KEY_EQUALS:        return caps ? '+' : '=';
+        case KEY_LEFT_BRACKET:  return caps ? '{' : '[';
+        case KEY_RIGHT_BRACKET: return caps ? '}' : ']';
+        case KEY_BACK_SLASH:    return caps ? '|' : '\\';
+        case KEY_SEMICOLON:     return caps ? ':' : ';';
+        case KEY_QUOTE:         return caps ? '"' : '\'';
+        case KEY_COMMA:         return caps ? '<' : ',';
+        case KEY_DOT:           return caps ? '>' : '.';
+        case KEY_SLASH:         return caps ? '?' : '/';
+        case KEY_SPACE:         return caps ? 0 : ' ';
+        default: return 0;
     }
-    if (_keyCodeToChar.find(keyCode) != _keyCodeToChar.end()) {
-        return _keyCodeToChar[keyCode];
-    }
-    return 0;
 }

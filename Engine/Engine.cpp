@@ -606,21 +606,17 @@ Uint32 getCharacterCode(const Uint32& data) {
         } else if (data & TONEW_MASK) {
             key |= TONEW_MASK;
         }
-        if (_unicodeTable.find(key) == _unicodeTable.end())
+        Uint16 ch = unicodeTableLookup(key, markElem);
+        if (!ch)
             return data & ~STANDALONE_MASK; //not found (a standalone w that lost its ư is just u, never a raw flagged code)
         
-        return _unicodeTable[key][markElem] | CHAR_CODE_MASK;
+        return ch | CHAR_CODE_MASK;
     } else { //doesn't has mark
-        if (_unicodeTable.find(key) == _unicodeTable.end())
+        int idx = (data & TONE_MASK) ? capsElem : ((data & TONEW_MASK) ? (capsElem + 2) : -1);
+        Uint16 ch = idx >= 0 ? unicodeTableLookup(key, idx) : 0;
+        if (!ch)
             return data & ~STANDALONE_MASK; //not found (a standalone w that lost its ư is just u, never a raw flagged code)
-        
-        if (data & TONE_MASK) {
-            return _unicodeTable[key][capsElem] | CHAR_CODE_MASK;
-        } else if (data & TONEW_MASK) {
-            return _unicodeTable[key][capsElem + 2] | CHAR_CODE_MASK;
-        } else {
-            return data & ~STANDALONE_MASK; //not found (a standalone w that lost its ư is just u, never a raw flagged code)
-        }
+        return ch | CHAR_CODE_MASK;
     }
     
     return 0;
@@ -1351,19 +1347,50 @@ static inline char asLetterOf(const Uint32& data) {
     return code < 256 ? _asLetter[code] : 0;
 }
 
-static int asLookup(const char* words, const unsigned int* offsets, const signed char* scores, const int& count, const char* word) {
-    int lo = 0, hi = count - 1;
+// Front-coded block lookup (16 sorted strings per block: [prefixLen:u8][suffix][\0]).
+// Tracks matched prefix length so we never copy strings or call strlen/strcmp inside the block.
+static int asFcFind(const unsigned char* data, const unsigned int* blockOffsets, int count, const char* word) {
+    if (count <= 0) return -1;
+    int numBlocks = (count + kAutoSwitchBlockSize - 1) / kAutoSwitchBlockSize;
+    int lo = 0, hi = numBlocks - 1, blk = -1;
+    const unsigned char* w = (const unsigned char*)word;
     while (lo <= hi) {
         int mid = (lo + hi) >> 1;
-        int c = strcmp(words + offsets[mid], word);
-        if (c == 0) return scores[mid];
-        if (c < 0) lo = mid + 1; else hi = mid - 1;
+        const unsigned char* s = data + blockOffsets[mid] + 1;
+        int c = strcmp((const char*)s, word);
+        if (c == 0) return mid * kAutoSwitchBlockSize;
+        if (c < 0) { blk = mid; lo = mid + 1; } else hi = mid - 1;
     }
-    return AS_MISSING;
+    if (blk < 0) return -1;
+    int base = blk * kAutoSwitchBlockSize;
+    int limit = base + kAutoSwitchBlockSize;
+    if (limit > count) limit = count;
+    const unsigned char* p = data + blockOffsets[blk];
+    int match = 0;
+    for (int i = base; i < limit; i++) {
+        int plen = *p++;
+        if (plen < match) return -1;      // sorted: diverged earlier than previous match -> cur > word
+        if (plen > match) {               // still < word: skip suffix
+            while (*p++) {}
+            continue;
+        }
+        const unsigned char* q = w + match;
+        while (*p && *p == *q) { p++; q++; match++; }
+        int diff = (int)*p - (int)*q;
+        if (diff == 0) return i;
+        if (diff > 0) return -1;
+        while (*p++) {}
+    }
+    return -1;
+}
+
+static int asLookup(const unsigned char* data, const unsigned int* blockOffsets, const signed char* scores, const int& count, const char* word) {
+    int idx = asFcFind(data, blockOffsets, count, word);
+    return idx >= 0 ? scores[idx] : AS_MISSING;
 }
 
 static inline int asVietnameseScore(const char* key) {
-    int v = asLookup(kAutoSwitchVnWords, kAutoSwitchVnOffsets, kAutoSwitchVnScores, kAutoSwitchVnCount, key);
+    int v = asLookup(kAutoSwitchVnData, kAutoSwitchVnBlockOffsets, kAutoSwitchVnScores, kAutoSwitchVnCount, key);
     if (v == AS_MISSING && vTeencode) {   //teencode on: its words count as Vietnamese with their own frequency (D53)
         int lo = 0, hi = kTeencodeVnCount - 1;
         while (lo <= hi) { int mid = (lo + hi) >> 1; int c = strcmp(kTeencodeVnKeys[mid], key);
@@ -1373,7 +1400,7 @@ static inline int asVietnameseScore(const char* key) {
 }
 
 static inline int asEnglishLookup(const char* word) {
-    return asLookup(kAutoSwitchEnWords, kAutoSwitchEnOffsets, kAutoSwitchEnScores, kAutoSwitchEnCount, word);
+    return asLookup(kAutoSwitchEnData, kAutoSwitchEnBlockOffsets, kAutoSwitchEnScores, kAutoSwitchEnCount, word);
 }
 
 /** A real English word form the list (subtitles) is missing: "resets", "quests" (D60; SCOWL en_US forms,
@@ -1382,14 +1409,7 @@ static inline int asEnglishLookup(const char* word) {
 #define AS_EN_FORM_SCORE (-8)
 static int asEnglishForm(const char* word) {
     if (asVietnameseScore(word) != AS_MISSING) return AS_MISSING;
-    int lo = 0, hi = kEnglishFormsCount - 1;
-    while (lo <= hi) {
-        int mid = (lo + hi) >> 1;
-        int c = strcmp(kEnglishFormsWords + kEnglishFormsOffsets[mid], word);
-        if (c == 0) return AS_EN_FORM_SCORE;
-        if (c < 0) lo = mid + 1; else hi = mid - 1;
-    }
-    return AS_MISSING;
+    return asFcFind(kEnglishFormsData, kEnglishFormsBlockOffsets, kEnglishFormsCount, word) >= 0 ? AS_EN_FORM_SCORE : AS_MISSING;
 }
 
 static inline int asEnglishScore(const char* word) {
@@ -1459,11 +1479,22 @@ static std::unordered_map<std::string, int>* _asBigrams = nullptr;   //loaded at
 static float _asBigramWeight = AS_BIGRAM_W;
 static int _asBigramMin = 3;
 static int asBuiltInPair(const std::string& key) {
-    int lo = 0, hi = kBigramCount - 1;
-    while (lo <= hi) {
-        int mid = (lo + hi) / 2, c = strcmp(kBigramKeys + kBigramOffsets[mid], key.c_str());
-        if (c == 0) return (int)lround(exp2(kBigramLogCounts[mid] / 8.0));
-        if (c < 0) lo = mid + 1; else hi = mid - 1;
+    size_t tab = key.find('\t');
+    if (tab == std::string::npos || tab == 0 || tab + 1 >= key.size()) return 0;
+    char w1[128];
+    if (tab >= sizeof(w1)) return 0;
+    memcpy(w1, key.data(), tab);
+    w1[tab] = 0;
+    int id1 = asFcFind(kBigramW1Data, kBigramW1BlockOffsets, kBigramW1Count, w1);
+    if (id1 < 0) return 0;
+    int id2 = asFcFind(kBigramW2Data, kBigramW2BlockOffsets, kBigramW2Count, key.c_str() + tab + 1);
+    if (id2 < 0) return 0;
+    unsigned int lo = kBigramW1Start[id1], hi = kBigramW1Start[id1 + 1];
+    while (lo < hi) {
+        unsigned int mid = (lo + hi) >> 1;
+        unsigned short v = kBigramPairsW2[mid];
+        if (v == (unsigned short)id2) return (int)lround(exp2(kBigramPairsLog[mid] / 8.0));
+        if (v < (unsigned short)id2) lo = mid + 1; else hi = mid;
     }
     return 0;
 }
@@ -2490,29 +2521,48 @@ static double* asCumulative(const signed char* scores, int count) {
     return cum;
 }
 
-static int asLowerBound(const char* words, const unsigned int* offsets, int count, const char* key, int keyLen) {
-    int lo = 0, hi = count;
+static int asLowerBound(const unsigned char* data, const unsigned int* blockOffsets, int count, const char* key, int keyLen) {
+    (void)keyLen;
+    if (count <= 0) return 0;
+    int numBlocks = (count + kAutoSwitchBlockSize - 1) / kAutoSwitchBlockSize;
+    int lo = 0, hi = numBlocks;
     while (lo < hi) {
         int mid = (lo + hi) >> 1;
-        if (strcmp(words + offsets[mid], key) < 0) lo = mid + 1; else hi = mid;
+        if (strcmp((const char*)(data + blockOffsets[mid] + 1), key) < 0) lo = mid + 1; else hi = mid;
     }
-    return lo;
+    if (lo == 0) return 0;
+    int blk = lo - 1;
+    int base = blk * kAutoSwitchBlockSize;
+    int limit = base + kAutoSwitchBlockSize;
+    if (limit > count) limit = count;
+    const unsigned char* p = data + blockOffsets[blk];
+    char cur[128];
+    for (int i = base; i < limit; i++) {
+        int plen = *p++;
+        int slen = (int)strlen((const char*)p);
+        if (plen + slen < (int)sizeof(cur)) {
+            memcpy(cur + plen, p, slen + 1);
+            if (strcmp(cur, key) >= 0) return i;
+        }
+        p += slen + 1;
+    }
+    return limit;
 }
 
 /** Words of the list that start with prefix: [first, last). */
-static void asPrefixRange(const char* words, const unsigned int* offsets, int count, const char* prefix, int len, int& first, int& last) {
+static void asPrefixRange(const unsigned char* data, const unsigned int* blockOffsets, int count, const char* prefix, int len, int& first, int& last) {
     char hiKey[AS_KEY_LEN + 2];
-    first = asLowerBound(words, offsets, count, prefix, len);
+    first = asLowerBound(data, blockOffsets, count, prefix, len);
     memcpy(hiKey, prefix, len);
     hiKey[len] = '\x7f'; hiKey[len + 1] = 0;           //just after every word with this prefix
-    last = asLowerBound(words, offsets, count, hiKey, len + 1);
+    last = asLowerBound(data, blockOffsets, count, hiKey, len + 1);
 }
 
 void vAutoSwitchNextKeyMass(const int& vietnamese, const char* prefix, double out[27]) {
     static double* enCum = asCumulative(kAutoSwitchEnScores, kAutoSwitchEnCount);
     static double* vnCum = asCumulative(kAutoSwitchVnScores, kAutoSwitchVnCount);
-    const char* words = vietnamese ? kAutoSwitchVnWords : kAutoSwitchEnWords;
-    const unsigned int* offsets = vietnamese ? kAutoSwitchVnOffsets : kAutoSwitchEnOffsets;
+    const unsigned char* data = vietnamese ? kAutoSwitchVnData : kAutoSwitchEnData;
+    const unsigned int* boff = vietnamese ? kAutoSwitchVnBlockOffsets : kAutoSwitchEnBlockOffsets;
     const signed char* scores = vietnamese ? kAutoSwitchVnScores : kAutoSwitchEnScores;
     int count = vietnamese ? kAutoSwitchVnCount : kAutoSwitchEnCount;
     double* cum = vietnamese ? vnCum : enCum;
@@ -2524,10 +2574,10 @@ void vAutoSwitchNextKeyMass(const int& vietnamese, const char* prefix, double ou
     for (int c = 0; c < 26; c++) {
         key[len] = 'a' + c; key[len + 1] = 0;
         int a, b;
-        asPrefixRange(words, offsets, count, key, len + 1, a, b);
+        asPrefixRange(data, boff, count, key, len + 1, a, b);
         out[c] = cum[b] - cum[a];
     }
-    int s = asLookup(words, offsets, scores, count, prefix);   //the prefix is a whole word: the word can end here
+    int s = asLookup(data, boff, scores, count, prefix);   //the prefix is a whole word: the word can end here
     out[26] = s == AS_MISSING ? 0 : pow(10.0, s / 10.0);
 }
 
@@ -2569,23 +2619,40 @@ int vAutoSwitchWordScore(const int& vietnamese, const char* letters, Uint16* ren
 }
 
 int vAutoSwitchCompletions(const int& vietnamese, const char* prefix, char out[][32], int* scores, const int& maxOut) {
-    const char* words = vietnamese ? kAutoSwitchVnWords : kAutoSwitchEnWords;
-    const unsigned int* offsets = vietnamese ? kAutoSwitchVnOffsets : kAutoSwitchEnOffsets;
+    const unsigned char* data = vietnamese ? kAutoSwitchVnData : kAutoSwitchEnData;
+    const unsigned int* boff = vietnamese ? kAutoSwitchVnBlockOffsets : kAutoSwitchEnBlockOffsets;
     const signed char* sc = vietnamese ? kAutoSwitchVnScores : kAutoSwitchEnScores;
     int count = vietnamese ? kAutoSwitchVnCount : kAutoSwitchEnCount;
     int len = (int)strlen(prefix);
     if (len == 0 || len >= 30) return 0;
     int a, b;
-    asPrefixRange(words, offsets, count, prefix, len, a, b);
+    asPrefixRange(data, boff, count, prefix, len, a, b);
     int n = 0;
+    char cur[128];
+    int blk = -1;
+    const unsigned char* p = nullptr;
     for (int i = a; i < b; i++) {
+        int curBlk = i / kAutoSwitchBlockSize;
+        if (curBlk != blk) {
+            blk = curBlk;
+            p = data + boff[blk];
+            int base = blk * kAutoSwitchBlockSize;
+            for (int j = base; j < i; j++) {
+                int plen = *p++; int slen = (int)strlen((const char*)p);
+                if (plen + slen < (int)sizeof(cur)) memcpy(cur + plen, p, slen + 1);
+                p += slen + 1;
+            }
+        }
+        int plen = *p++;
+        int slen = (int)strlen((const char*)p);
+        if (plen + slen < (int)sizeof(cur)) memcpy(cur + plen, p, slen + 1);
+        p += slen + 1;
         int s = sc[i];
         if (n == maxOut && s <= scores[n - 1]) continue;
-        const char* w = words + offsets[i];
-        if (strlen(w) >= 32) continue;
+        if (plen + slen >= 32) continue;
         int pos = n < maxOut ? n++ : n - 1;
         while (pos > 0 && scores[pos - 1] < s) { strcpy(out[pos], out[pos - 1]); scores[pos] = scores[pos - 1]; pos--; }
-        strcpy(out[pos], w); scores[pos] = s;
+        strcpy(out[pos], cur); scores[pos] = s;
     }
     return n;
 }

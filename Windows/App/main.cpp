@@ -24,7 +24,91 @@ static const UINT WM_LIGHTKEY_EMOJI = WM_APP + 5;     // the emoji hotkey, poste
 static const UINT WM_LIGHTKEY_RELOAD = WM_APP + 7;    // tests: a setting changed in the registry (WM_APP + 6 is site::WM_SITE)
 static const UINT WM_TASKBARCREATED = RegisterWindowMessageW(L"TaskbarCreated");   // Explorer (re)started: the tray is empty
 static const UINT TIMER_FLUSH = 1;
+static const UINT TIMER_TRIM = 2;
+enum { UI_SETTINGS = 1, UI_FIRSTRUN = 2, UI_ABOUT = 3, UI_GUIDE = 4, UI_LOG = 5, UI_EMOJI = 6 };
 enum { ID_VIET = 100, ID_ENG, ID_SETTINGS, ID_AUTOSWITCH, ID_UPDATE, ID_LOGTOGGLE, ID_LOG, ID_ABOUT, ID_QUIT, ID_FEEDBACK, ID_GUIDE, ID_AUTOSWITCH_APP };
+
+static void trimWorkingSet() {
+    SetProcessWorkingSetSize(GetCurrentProcess(), (SIZE_T)-1, (SIZE_T)-1);
+}
+
+static const wchar_t* uiModeArg(int mode) {
+    switch (mode) {
+    case UI_FIRSTRUN: return L"firstrun";
+    case UI_ABOUT:    return L"about";
+    case UI_GUIDE:    return L"guide";
+    case UI_LOG:      return L"log";
+    case UI_EMOJI:    return L"emoji";
+    default:          return L"settings";
+    }
+}
+
+/// Launches (or messages) the out-of-process --ui helper so the resident tray/hook process never loads
+/// GDI+, Direct2D, DirectWrite, ComCtl32, or Emoji.json into its Working Set.
+static void launchUiHelper(int mode) {
+    if (HWND helper = FindWindowW(L"LightKeyUIHelper", nullptr)) {
+        DWORD pid = 0; GetWindowThreadProcessId(helper, &pid);
+        if (mode != UI_EMOJI) AllowSetForegroundWindow(pid);
+        PostMessageW(helper, lightkey::core::WM_LIGHTKEY_UI_SHOW, (WPARAM)mode, 0);
+        return;
+    }
+    wchar_t exe[MAX_PATH] = {0};
+    if (!GetModuleFileNameW(nullptr, exe, MAX_PATH)) return;
+    std::wstring cmd = L"\"" + std::wstring(exe) + L"\" --ui " + uiModeArg(mode);
+    STARTUPINFOW si = {sizeof(si)};
+    PROCESS_INFORMATION pi = {};
+    if (CreateProcessW(exe, &cmd[0], nullptr, nullptr, FALSE, 0, nullptr, nullptr, &si, &pi)) {
+        CloseHandle(pi.hThread);
+        CloseHandle(pi.hProcess);
+    }
+}
+
+static void showUiMode(HINSTANCE inst, int mode) {
+    using namespace lightkey;
+    switch (mode) {
+    case UI_SETTINGS: ui::showSettings(inst, false); break;
+    case UI_FIRSTRUN: ui::showSettings(inst, true); break;
+    case UI_ABOUT:    ui::showAbout(inst); break;
+    case UI_GUIDE:    ui::showOnboarding(inst); break;
+    case UI_LOG:      ui::showTypingLog(inst); break;
+    case UI_EMOJI:    emoji::toggle(); break;
+    }
+}
+
+static HINSTANCE _uiInst = nullptr;
+static LRESULT CALLBACK uiHelperProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
+    using namespace lightkey;
+    switch (msg) {
+    case core::WM_LIGHTKEY_UI_SHOW:
+        showUiMode(_uiInst, (int)wp);
+        return 0;
+    case core::WM_LIGHTKEY_LANG_CHANGED:
+        ui::languageChanged((int)wp);
+        emoji::languageChanged((int)wp);
+        return 0;
+    case WM_TIMER:
+        if (wp == 1 && !ui::hasOpenWindows() && !emoji::isOpen()) DestroyWindow(h);
+        return 0;
+    case WM_DESTROY:
+        PostQuitMessage(0);
+        return 0;
+    }
+    return DefWindowProcW(h, msg, wp, lp);
+}
+
+static int runUiHelper(HINSTANCE inst, int mode) {
+    _uiInst = inst;
+    lightkey::core::setUiHelperMode(true);
+    lightkey::emoji::install(inst);
+    WNDCLASSW wc = {}; wc.lpfnWndProc = uiHelperProc; wc.hInstance = inst; wc.lpszClassName = L"LightKeyUIHelper";
+    RegisterClassW(&wc);
+    HWND h = CreateWindowExW(WS_EX_TOOLWINDOW, L"LightKeyUIHelper", L"", 0, 0, 0, 0, 0, nullptr, nullptr, inst, nullptr);
+    showUiMode(inst, mode);
+    SetTimer(h, 1, 300, nullptr);
+    MSG msg;
+    while (GetMessageW(&msg, nullptr, 0, 0)) { TranslateMessage(&msg); DispatchMessageW(&msg); }
+    return 0;
+}
 
 static HWND _hwnd; static NOTIFYICONDATAW _nid = {};
 static HICON _iconV, _iconE;
@@ -99,7 +183,7 @@ static LRESULT CALLBACK wndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
     if (WM_TASKBARCREATED && msg == WM_TASKBARCREATED) { Shell_NotifyIconW(NIM_ADD, &_nid); return 0; }   // put the icon back (_nid has the current one)
     switch (msg) {
     case WM_TRAY:
-        if (LOWORD(lp) == WM_LBUTTONUP) ui::showSettings(GetModuleHandleW(nullptr), false);
+        if (LOWORD(lp) == WM_LBUTTONUP) launchUiHelper(UI_SETTINGS);
         else if (LOWORD(lp) == WM_RBUTTONUP || LOWORD(lp) == WM_CONTEXTMENU) showMenu();
         return 0;
     case WM_COMMAND:
@@ -107,22 +191,40 @@ static LRESULT CALLBACK wndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
         case ID_VIET: core::setLanguageByUser(!core::language()); break;
         case ID_AUTOSWITCH: toggle(L"AutoSwitchByTyping", 1); break;
         case ID_AUTOSWITCH_APP: core::setAutoSwitchForFrontApp(!core::autoSwitchForFrontApp()); break;
-        case ID_SETTINGS: ui::showSettings(GetModuleHandleW(nullptr), false); break;
+        case ID_SETTINGS: launchUiHelper(UI_SETTINGS); break;
         case ID_UPDATE: updater::checkNow(h); break;
-        case ID_ABOUT: ui::showAbout(GetModuleHandleW(nullptr)); break;
+        case ID_ABOUT: launchUiHelper(UI_ABOUT); break;
         case ID_FEEDBACK: ShellExecuteW(nullptr, L"open", L"https://lightkey.app/feedback?platform=windows&v=" LIGHTKEY_VERSION_W, nullptr, nullptr, SW_SHOWNORMAL); break;
-        case ID_GUIDE: ui::showOnboarding(GetModuleHandleW(nullptr)); break;
+        case ID_GUIDE: launchUiHelper(UI_GUIDE); break;
         case ID_LOGTOGGLE: toggle(L"TypingLogEnabled", 0); break;
-        case ID_LOG: ui::showTypingLog(GetModuleHandleW(nullptr)); break;
+        case ID_LOG: launchUiHelper(UI_LOG); break;
         case ID_QUIT: updater::installPendingAndQuit(); DestroyWindow(h); break;
         }
         return 0;
-    case WM_APP + 3: ui::showSettings(GetModuleHandleW(nullptr), false); return 0;
+    case WM_APP + 3: launchUiHelper(UI_SETTINGS); return 0;
     case updater::WM_UPDATER: updater::onEvent(wp); return 0;
     case WM_LIGHTKEY_SETLANG: core::setLanguageQuiet((int)wp); return 1;
     case WM_LIGHTKEY_RELOAD: core::reloadSettings(); return 1;
-    case WM_LIGHTKEY_EMOJI: if (emoji::isOpen() || !core::excludedAppInFront()) emoji::toggle(); return 0;   // an excluded app came to the front meanwhile: no picker there
-    case WM_TIMER: if (wp == TIMER_FLUSH) core::flushTypingLog(); return 0;
+    case core::WM_LIGHTKEY_GETLANG: return core::language();
+    case core::WM_LIGHTKEY_SETLANG_USER: core::setLanguageByUser((int)wp); return 0;
+    case core::WM_LIGHTKEY_RESET_TYPING: core::resetTyping(); return 0;
+    case core::WM_LIGHTKEY_FLUSH_LOG: core::flushTypingLog(); return 0;
+    case core::WM_LIGHTKEY_CLEAR_LOG: core::clearTypingLog(); return 0;
+    case core::WM_LIGHTKEY_EMOJI_STATE: core::setEmojiPickerOpen(wp != 0, (HWND)lp); return 0;
+    case WM_COPYDATA: {
+        const COPYDATASTRUCT* cds = (const COPYDATASTRUCT*)lp;
+        if (cds && cds->dwData == core::COPYDATA_INSERT_TEXT && cds->lpData && cds->cbData > 0) {
+            std::wstring text((const wchar_t*)cds->lpData, cds->cbData / sizeof(wchar_t));
+            core::insertText(text);
+            return 1;
+        }
+        return 0;
+    }
+    case WM_LIGHTKEY_EMOJI: if (!core::excludedAppInFront() || FindWindowW(L"LightKeyEmoji", nullptr)) launchUiHelper(UI_EMOJI); return 0;
+    case WM_TIMER:
+        if (wp == TIMER_FLUSH) core::flushTypingLog();
+        else if (wp == TIMER_TRIM) { KillTimer(h, TIMER_TRIM); trimWorkingSet(); }
+        return 0;
     case site::WM_SITE: { HWND w; std::wstring host = site::lastHost(&w); if (w == GetForegroundWindow()) core::onSiteChanged(host); return 0; }
     case WM_SETTINGCHANGE: {
         if (!lp || wcscmp((LPCWSTR)lp, L"ImmersiveColorSet") != 0) return 0;   // a theme change: every other setting broadcast is ignored
@@ -132,16 +234,26 @@ static LRESULT CALLBACK wndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
     return DefWindowProcW(h, msg, wp, lp);
 }
 
-int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
+int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR cmdLine, int) {
     lightkey::crash::install();           // a crash leaves a text report (no typed text) for the next launch
     lightkey::crash::selfTestIfAsked();   // hidden: --crash-self-test
+    SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+    // Out-of-process UI helper mode (--ui <mode>): runs only the requested UI window(s) and exits on close
+    if (cmdLine && wcsstr(cmdLine, L"--ui")) {
+        int mode = UI_SETTINGS;
+        if (wcsstr(cmdLine, L"firstrun")) mode = UI_FIRSTRUN;
+        else if (wcsstr(cmdLine, L"about")) mode = UI_ABOUT;
+        else if (wcsstr(cmdLine, L"guide")) mode = UI_GUIDE;
+        else if (wcsstr(cmdLine, L"log")) mode = UI_LOG;
+        else if (wcsstr(cmdLine, L"emoji")) mode = UI_EMOJI;
+        return runUiHelper(inst, mode);
+    }
     HANDLE single = CreateMutexW(nullptr, TRUE, L"Local\\LightKeyRunning");
     if (GetLastError() == ERROR_ALREADY_EXISTS) {   // already running: opening the app again shows its window, like on macOS
         HWND t = FindWindowW(L"LightKeyTray", nullptr);
         if (t) { DWORD pid = 0; GetWindowThreadProcessId(t, &pid); AllowSetForegroundWindow(pid); PostMessageW(t, WM_APP + 3, 0, 0); }   // our foreground right goes to the running LightKey: its window comes to the front
         return 0;
     }
-    SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     if (lightkey::updater::installPendingAtLaunch()) return 0;   // an update downloaded earlier installs now and relaunches LightKey
     lightkey::prefs::migrateFromOpenKey();
     WNDCLASSW wc = {}; wc.lpfnWndProc = wndProc; wc.hInstance = inst; wc.lpszClassName = L"LightKeyTray";
@@ -153,13 +265,17 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     _nid.cbSize = sizeof(_nid); _nid.hWnd = _hwnd; _nid.uID = 1; _nid.uFlags = NIF_ICON | NIF_MESSAGE | NIF_TIP; _nid.uCallbackMessage = WM_TRAY; _nid.hIcon = _iconV;
     wcscpy_s(_nid.szTip, L"LightKey");
     Shell_NotifyIconW(NIM_ADD, &_nid);
-    lightkey::core::setLanguageObserver([](int lang) { updateTray(lang); lightkey::ui::languageChanged(lang); });
+    lightkey::core::setLanguageObserver([](int lang) {
+        updateTray(lang);
+        if (HWND uih = FindWindowW(L"LightKeyUIHelper", nullptr))
+            PostMessageW(uih, lightkey::core::WM_LIGHTKEY_LANG_CHANGED, (WPARAM)lang, 0);
+    });
     if (!lightkey::core::start()) { MessageBoxW(nullptr, L"Không cài được bộ bắt phím (SetWindowsHookEx).", L"LightKey", MB_ICONERROR); return 1; }
     updateTray(lightkey::core::language());
-    lightkey::emoji::install(inst);
     lightkey::core::setEmojiHotkeyHandler([] { PostMessageW(_hwnd, WM_LIGHTKEY_EMOJI, 0, 0); });   // not inside the hook: opening can take a moment
-    if (!lightkey::prefs::has(L"FirstRunDone")) lightkey::ui::showSettings(inst, true);
+    if (!lightkey::prefs::has(L"FirstRunDone")) launchUiHelper(UI_FIRSTRUN);
     SetTimer(_hwnd, TIMER_FLUSH, 10000, nullptr);
+    SetTimer(_hwnd, TIMER_TRIM, 5000, nullptr);
     lightkey::updater::start(_hwnd);
     lightkey::crash::checkAtLaunch();   // after a crash: ask to send the report (on its own thread)
     lightkey::site::start(_hwnd);   // per-website memory and password fields, read off the hook thread
