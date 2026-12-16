@@ -31,6 +31,14 @@ def build(engine, out):
     os.makedirs(out, exist_ok=True)
     src = [os.path.join(engine, f) for f in ('Engine.cpp', 'Vietnamese.cpp', 'SmartSwitchKey.cpp')]
     inc = ['-I' + engine, '-I' + os.path.join(engine, 'platforms')]
+    # The tools always come from the current tree. When comparing with an older engine whose Driver.h
+    # still used the old class name, map it so the current tool sources compile against that header.
+    try:
+        m = re.search(r'\bclass\s+(\w*Driver)\b', open(os.path.join(engine, 'Driver.h'), encoding='utf-8').read())
+        if m and m.group(1) != 'LightKeyDriver':
+            inc.append('-DLightKeyDriver=' + m.group(1))
+    except OSError:
+        pass
     cc = ['clang++', '-std=c++17', '-O2', '-w'] + inc
     for name, path, extra in [('sim', 'sim/sim.cpp', ['-DAS_TESTING']), ('rtsim', 'sim/rtsim.cpp', ['-DAS_TESTING']),
                               ('harness', 'test/harness.cpp', []),
