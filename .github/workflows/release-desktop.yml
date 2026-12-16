@@ -1,15 +1,29 @@
 name: Release Windows and Linux
 # Trigger from Actions -> "Release Windows and Linux" -> Run workflow.
-# Reads the version from project.yml (or checks an optional version input), creates the v<version>
-# release/tag, builds Windows and Linux binaries through the reusable workflows, and uploads the
-# installers, portable zips, .deb, .rpm and pacman packages to that release.
+# Validates the tag against project.yml, creates/updates the GitHub release, builds Windows and Linux
+# binaries through the reusable workflows, and uploads the installers, portable zips, .deb, .rpm and
+# pacman packages to that release.
 on:
   workflow_dispatch:
     inputs:
-      version:
-        description: "Version to release (must match MARKETING_VERSION in project.yml; leave blank to use project.yml)"
+      tag_name:
+        description: 'Release tag name (must match MARKETING_VERSION in project.yml, e.g., v1.0.35)'
+        required: true
+        type: string
+      release_name:
+        description: 'Release name'
+        required: true
+        type: string
+      release_notes:
+        description: 'Release notes'
         required: false
-        default: ""
+        type: string
+        default: 'Release build for LightKey'
+      prerelease:
+        description: 'Mark as pre-release'
+        required: false
+        type: boolean
+        default: false
 permissions:
   contents: write
 concurrency:
@@ -25,35 +39,42 @@ jobs:
       tag: ${{ steps.release.outputs.tag }}
     steps:
       - uses: actions/checkout@v4
-      - name: Validate version and ensure the GitHub release exists
+      - name: Validate tag and create/update the GitHub release
         id: release
         env:
           GH_TOKEN: ${{ github.token }}
-          INPUT_VERSION: ${{ inputs.version }}
+          TAG_NAME: ${{ inputs.tag_name }}
+          RELEASE_NAME: ${{ inputs.release_name }}
+          RELEASE_NOTES: ${{ inputs.release_notes }}
+          PRERELEASE: ${{ inputs.prerelease }}
         run: |
           set -euo pipefail
           VER=$(grep -E '^[[:space:]]*MARKETING_VERSION:' project.yml | head -1 | sed -E 's/.*"([^"]+)".*/\1/')
           [ -n "$VER" ] || { echo "Could not read MARKETING_VERSION from project.yml"; exit 1; }
-          INPUT="${INPUT_VERSION#v}"
-          if [ -n "$INPUT" ] && [ "$INPUT" != "$VER" ]; then
-            echo "Input version '$INPUT' does not match MARKETING_VERSION '$VER' in project.yml."
+          TAG="$TAG_NAME"
+          if [ "$TAG" != "v$VER" ]; then
+            echo "Tag '$TAG' does not match project.yml version (expected 'v$VER')."
             exit 1
           fi
-          if ! printf '%s' "$VER" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
-            echo "Invalid version '$VER' (expected X.Y.Z)."
+          if ! printf '%s' "$TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "Invalid tag '$TAG' (expected vX.Y.Z)."
             exit 1
           fi
-          TAG="v$VER"
+          [ -n "$RELEASE_NAME" ] || { echo "Release name is required."; exit 1; }
+          [ -n "$RELEASE_NOTES" ] || RELEASE_NOTES="LightKey $VER"
+          NOTES="$RUNNER_TEMP/release-notes.md"
+          printf '%s\n' "$RELEASE_NOTES" > "$NOTES"
           echo "version=$VER" >> "$GITHUB_OUTPUT"
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           if gh release view "$TAG" >/dev/null 2>&1; then
-            echo "Release $TAG already exists; its assets will be replaced by this run."
+            echo "Release $TAG already exists; updating metadata and replacing assets."
+            EDIT_ARGS=(--title "$RELEASE_NAME" --notes-file "$NOTES")
+            if [ "$PRERELEASE" = "true" ]; then EDIT_ARGS+=(--prerelease); else EDIT_ARGS+=(--prerelease=false); fi
+            gh release edit "$TAG" "${EDIT_ARGS[@]}"
           else
-            NOTES="$RUNNER_TEMP/release-notes.md"
-            sed -n "/<!-- release $VER -->/,/<!-- \/release -->/p" site/pages/changelog.html \
-              | grep -v '<h2>\|<!--' | sed 's/<li>/- /; s/<[^>]*>//g' | sed '/^[[:space:]]*$/d' > "$NOTES" || true
-            if [ ! -s "$NOTES" ]; then printf 'LightKey %s\n' "$VER" > "$NOTES"; fi
-            gh release create "$TAG" --target "$GITHUB_SHA" --title "LightKey $VER" --notes-file "$NOTES"
+            CREATE_ARGS=(--target "$GITHUB_SHA" --title "$RELEASE_NAME" --notes-file "$NOTES")
+            if [ "$PRERELEASE" = "true" ]; then CREATE_ARGS+=(--prerelease); fi
+            gh release create "$TAG" "${CREATE_ARGS[@]}"
           fi
   windows:
     needs: prepare
