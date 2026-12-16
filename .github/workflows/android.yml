@@ -33,10 +33,10 @@ jobs:
           echo "storeFile=$PWD/Android/release.jks" >> Android/keystore.properties
       - name: Unit tests
         working-directory: Android
-        run: ./gradlew --no-daemon testDebugUnitTest
+        run: sh ./gradlew --no-daemon testDebugUnitTest
       - name: Build
         working-directory: Android
-        run: ./gradlew --no-daemon assembleRelease
+        run: sh ./gradlew --no-daemon assembleRelease
       - name: The suggestion models are in the APK, stored (the keyboard maps them in place)
         run: |
           APK=$(ls Android/app/build/outputs/apk/release/app-release*.apk | head -1)

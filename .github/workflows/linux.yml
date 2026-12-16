@@ -37,7 +37,7 @@ jobs:
       - name: Build Arch Linux (pacman) package from the .deb
         if: hashFiles('Linux/ibus/CMakeLists.txt') != ''
         run: |
-          Linux/packaging/make-pacman.sh Linux/build/vikey_*.deb Linux/build
+          sh Linux/packaging/make-pacman.sh Linux/build/vikey_*.deb Linux/build
           ls -la Linux/build/*.pkg.tar.zst
       - name: Check the pacman package (pacman -Qip in an Arch container)
         if: hashFiles('Linux/ibus/CMakeLists.txt') != '' && matrix.arch == 'x64'

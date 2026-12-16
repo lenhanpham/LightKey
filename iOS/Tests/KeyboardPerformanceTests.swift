@@ -308,7 +308,7 @@ final class KeyboardPerformanceTests: XCTestCase {
         print("opening the keyboard: \(String(format: "%.1f", ms)) ms")
         // debug build: ~6-8 ms now, ~36 ms with build 59's model reads; a busy Mac adds up to ~10 ms. The exact guard
         // is testOpeningReadsNoModelFiles; this one catches any other slow work added to opening.
-        XCTAssertLessThan(ms, 30, "opening the keyboard took \(ms) ms (debug build)")
+        XCTAssertLessThan(ms, Self.limit(30), "opening the keyboard took \(ms) ms (debug build)")
     }
 
     func testSuggestionStrip() {
@@ -448,8 +448,8 @@ final class KeyboardPerformanceTests: XCTestCase {
             drainMainQueue()
         }
         print(String(format: "touch (English): mean %.0f us, worst %.0f us", total / Double(n), worst))
-        XCTAssertLessThan(total / Double(n), 150, "mean touch time (debug build)")
-        XCTAssertLessThan(worst, 1500, "slowest touch (debug build)")
+        XCTAssertLessThan(total / Double(n), Self.limit(150), "mean touch time (debug build)")
+        if !Self.onCI { XCTAssertLessThan(worst, 1500, "slowest touch (debug build)") }   // CI can preempt one call
     }
 
     /// Vietnamese mid-word, a touch goes by TapModel with the next Telex key's chances (SuggestLM.nextKeys, read
@@ -481,8 +481,8 @@ final class KeyboardPerformanceTests: XCTestCase {
         }
         times.sort()
         print(String(format: "touch (Vietnamese): mean %.0f us, p90 %.0f us, worst %.0f us; strip + next key's chances, worst %.0f us", total / Double(n), times[times.count * 9 / 10], worst, between))
-        XCTAssertLessThan(total / Double(n), 150, "mean touch time (debug build)")
-        XCTAssertLessThan(worst, 1500, "slowest touch (debug build)")
+        XCTAssertLessThan(total / Double(n), Self.limit(150), "mean touch time (debug build)")
+        if !Self.onCI { XCTAssertLessThan(worst, 1500, "slowest touch (debug build)") }   // CI can preempt one call
     }
 
     /// Two thumbs overlapping: the previous key is finished inside the new touch, before anything runs between keys.
