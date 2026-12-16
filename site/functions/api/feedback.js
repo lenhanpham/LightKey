@@ -1,5 +1,5 @@
 // POST /api/feedback, multipart (message, email?, kind, platform, version, lang, token, files…) or JSON without files
-// -> one row in D1 (vikey-notify.feedback); attached files go to R2 (vikey-feedback) under feedback/<id>/, their keys
+// -> one row in D1 (lightkey-notify.feedback); attached files go to R2 (lightkey-feedback) under feedback/<id>/, their keys
 // in the row's `attachments` column (JSON list).
 const KINDS = ["bug", "idea", "other"];
 const PLATFORMS = ["macos", "windows", "linux", "ios", "android", "web"];

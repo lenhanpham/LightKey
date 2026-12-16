@@ -1,12 +1,12 @@
 // The keyboard core on Windows: the low-level keyboard/mouse hooks that feed the Telex engine,
 // smart switch per app/website, auto switch by typing, and the typing log. A port of
-// App/Core/VikeyCore.mm (macOS) with the same behavior, decision for decision.
+// App/Core/LightKeyCore.mm (macOS) with the same behavior, decision for decision.
 #pragma once
 #include <windows.h>
 #include <string>
 #include <functional>
 
-namespace vikey { namespace core {
+namespace lightkey { namespace core {
 
 bool start();                       // install hooks (needs a message loop on the calling thread)
 void stop();
@@ -21,7 +21,7 @@ std::wstring frontAppName();
 
 // The app in front, for the tray menu (MenuBarContent.swift): excluded apps (ExcludedApps.h) and auto switch per app.
 bool frontAppExcluded();
-bool excludedAppInFront();          // frontAppExcluded(), unless one of Vikey's own windows is in front (the Guide's practice)
+bool excludedAppInFront();          // frontAppExcluded(), unless one of LightKey's own windows is in front (the Guide's practice)
 bool autoSwitchForFrontApp();          // its own choice, else "AutoSwitchByTyping"
 void setAutoSwitchForFrontApp(bool on);
 std::wstring frontAppDisplayName();    // "Google Chrome" (the exe's description), else the exe name

@@ -35,8 +35,8 @@ enter_no_restore_vi_D62	vi	push\n	púh	vi
 enter_after_space_vi_D62	vi	push \n	push 	en
 typed_twice_D69	vi	his his 	hí hí 	vi
 # Excluded apps and auto switch per app (the Mac's, by the window's X11 class); the Linux emoji hotkey held once
-excluded_app_keys_as_typed	vi	{set:ExcludedApps=VikeyLiveTest}vieetj more 	vieetj more 	vi
-excluded_app_hotkey_works	vi	{set:ExcludedApps=VikeyLiveTest}{alt+z}abc	abc	en
+excluded_app_keys_as_typed	vi	{set:ExcludedApps=LightKeyLiveTest}vieetj more 	vieetj more 	vi
+excluded_app_hotkey_works	vi	{set:ExcludedApps=LightKeyLiveTest}{alt+z}abc	abc	en
 excluded_other_app_types	vi	{set:ExcludedApps=SomeOtherApp}vieetj 	việt 	vi
-auto_switch_off_here	vi	{set:AutoSwitchPerApp=VikeyLiveTest=0}more 	moẻ 	vi
-auto_switch_on_here	vi	{set:AutoSwitchByTyping=0}{set:AutoSwitchPerApp=VikeyLiveTest=1}more 	more 	en
+auto_switch_off_here	vi	{set:AutoSwitchPerApp=LightKeyLiveTest=0}more 	moẻ 	vi
+auto_switch_on_here	vi	{set:AutoSwitchByTyping=0}{set:AutoSwitchPerApp=LightKeyLiveTest=1}more 	more 	en

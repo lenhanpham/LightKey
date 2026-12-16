@@ -27,10 +27,10 @@ static int vEmojiHotkey = 0;
 static volatile bool vEmojiOpen = false;
 static HWND vEmojiWindow = nullptr;
 
-namespace vikey { namespace core {
+namespace lightkey { namespace core {
 
 /// The switch sound (Tony picked "sparkle", 2026-10-29): two tiny notes, rising into Vietnamese, falling into
-/// English. The same WAVs as the Mac's .caf files, embedded in Vikey.exe (Vikey.rc).
+/// English. The same WAVs as the Mac's .caf files, embedded in LightKey.exe (LightKey.rc).
 static void PlaySwitchSound(int language) {
     static const void* data[2] = {nullptr, nullptr};
     int i = language == 1 ? 1 : 0;
@@ -43,8 +43,8 @@ static void PlaySwitchSound(int language) {
     PlaySoundW((LPCWSTR)data[i], nullptr, SND_MEMORY | SND_ASYNC | SND_NODEFAULT);
 }
 
-// Marks keystrokes Vikey posts itself, so the hook can skip them (dwExtraInfo).
-static const ULONG_PTR VIKEY_EVENT_TAG = 0x0F341991;
+// Marks keystrokes LightKey posts itself, so the hook can skip them (dwExtraInfo).
+static const ULONG_PTR LIGHTKEY_EVENT_TAG = 0x0F341991;
 static const int EMPTY_HOTKEY = 0xFE0000FE;
 
 // modifier flags, mirroring CGEventFlags usage on macOS
@@ -70,7 +70,7 @@ static std::vector<Byte> savedSmartSwitchKeyData;
 static DWORD _emojiVk = 0;   // the emoji hotkey's key while it is down: key-downs before its key-up are auto-repeat (held: opens or closes once)
 
 // ---- Excluded apps (App/Model/ExcludedApps.swift) -----------------------------------------------------
-// "ExcludedApps" (edited in the main window, remote-control apps listed by default): while one of them is in front Vikey
+// "ExcludedApps" (edited in the main window, remote-control apps listed by default): while one of them is in front LightKey
 // passes every key through untouched, so no Vietnamese typing and no auto switch (typing there goes to another machine).
 // The language hotkey still works.
 static std::vector<std::wstring> _excludedApps;   // lowercase exe names
@@ -80,7 +80,7 @@ static void UpdateFrontExcluded() {
     std::wstring f = lowerCase(_frontApp);
     _frontExcluded = std::find(_excludedApps.begin(), _excludedApps.end(), f) != _excludedApps.end();
 }
-/// The keys go to an excluded app: not when one of Vikey's own windows is in front (the Guide's practice fields), which
+/// The keys go to an excluded app: not when one of LightKey's own windows is in front (the Guide's practice fields), which
 /// keeps the app before it as the context.
 bool excludedAppInFront() {
     if (!_frontExcluded) return false;
@@ -112,7 +112,7 @@ static int AutoSwitchForApp(const std::wstring& app) {
     return it != _autoPerApp.end() ? it->second : AutoSwitchGlobal();
 }
 
-// ---- Auto switch by typing (same state machine as VikeyCore.mm) --------------------------
+// ---- Auto switch by typing (same state machine as LightKeyCore.mm) --------------------------
 static Uint32 _enKeys[MAX_BUFF];
 static int _enCount = 0;
 static bool _enValid = true;
@@ -250,7 +250,7 @@ static void TLContext(int to) { TLEndWord("context"); TLCount("context"); TLWrit
 // ---- Front app / smart switch -----------------------------------------------------------
 std::wstring frontAppName() { return _frontApp; }
 
-/// The taskbar and its notification area: clicking Vikey's tray icon brings them to the front, but the app being typed in
+/// The taskbar and its notification area: clicking LightKey's tray icon brings them to the front, but the app being typed in
 /// is still the one before (the Mac's menu bar never becomes the front app).
 static bool isTaskbar(HWND w) {
     wchar_t cls[64] = {0}; GetClassNameW(w, cls, 64);
@@ -402,10 +402,10 @@ void reloadSettings() {
 
 // ---- Sending output ----------------------------------------------------------------------
 static void inputKey(INPUT& in, WORD vk, bool down, DWORD extra = 0) {
-    in = {}; in.type = INPUT_KEYBOARD; in.ki.wVk = vk; in.ki.dwFlags = (down ? 0 : KEYEVENTF_KEYUP) | extra; in.ki.dwExtraInfo = VIKEY_EVENT_TAG;
+    in = {}; in.type = INPUT_KEYBOARD; in.ki.wVk = vk; in.ki.dwFlags = (down ? 0 : KEYEVENTF_KEYUP) | extra; in.ki.dwExtraInfo = LIGHTKEY_EVENT_TAG;
 }
 static void inputChar(INPUT& in, wchar_t c, bool down) {
-    in = {}; in.type = INPUT_KEYBOARD; in.ki.wScan = c; in.ki.dwFlags = KEYEVENTF_UNICODE | (down ? 0 : KEYEVENTF_KEYUP); in.ki.dwExtraInfo = VIKEY_EVENT_TAG;
+    in = {}; in.type = INPUT_KEYBOARD; in.ki.wScan = c; in.ki.dwFlags = KEYEVENTF_UNICODE | (down ? 0 : KEYEVENTF_KEYUP); in.ki.dwExtraInfo = LIGHTKEY_EVENT_TAG;
 }
 static std::vector<INPUT> _batch;
 static void batchBackspaces(int n) { for (int i = 0; i < n; i++) { INPUT a, b; inputKey(a, VK_BACK, true); inputKey(b, VK_BACK, false); _batch.push_back(a); _batch.push_back(b); } }
@@ -502,7 +502,7 @@ void insertText(const std::wstring& text) {
     flushBatch();
 }
 
-// ---- Auto switch helpers (same as VikeyCore.mm) ---------------------------------------------
+// ---- Auto switch helpers (same as LightKeyCore.mm) ---------------------------------------------
 static bool IsWhitespaceKey(Uint16 key) { return key == KEY_SPACE || key == KEY_RETURN || key == KEY_ENTER || key == KEY_TAB; }
 static bool IsWordStartKey(Uint16 key, bool shift) { return IsWhitespaceKey(key) || (key == KEY_9 && shift) || key == KEY_LEFT_BRACKET || key == KEY_QUOTE; }
 static bool IsLetterKey(Uint16 key) { for (Uint16 k : {KEY_A,KEY_B,KEY_C,KEY_D,KEY_E,KEY_F,KEY_G,KEY_H,KEY_I,KEY_J,KEY_K,KEY_L,KEY_M,KEY_N,KEY_O,KEY_P,KEY_Q,KEY_R,KEY_S,KEY_T,KEY_U,KEY_V,KEY_W,KEY_X,KEY_Y,KEY_Z}) if (k == key) return true; return false; }
@@ -639,7 +639,7 @@ static bool modifierVk(DWORD vk, bool down) {
 static LRESULT CALLBACK keyboardHook(int nCode, WPARAM wParam, LPARAM lParam) {
     if (nCode != HC_ACTION) return CallNextHookEx(_kbHook, nCode, wParam, lParam);
     KBDLLHOOKSTRUCT* k = (KBDLLHOOKSTRUCT*)lParam;
-    if (k->dwExtraInfo == VIKEY_EVENT_TAG) return CallNextHookEx(_kbHook, nCode, wParam, lParam);   // our own output
+    if (k->dwExtraInfo == LIGHTKEY_EVENT_TAG) return CallNextHookEx(_kbHook, nCode, wParam, lParam);   // our own output
     bool down = wParam == WM_KEYDOWN || wParam == WM_SYSKEYDOWN;
     // modifiers as Windows has them, not only from the events seen here: keys let go on the lock screen (Win+L) or
     // after Ctrl+Alt+Del never reach the hook, and a Win or Alt left set stops Telex until that key is tapped again
@@ -748,7 +748,7 @@ static LRESULT CALLBACK mouseHook(int nCode, WPARAM wParam, LPARAM lParam) {
         }
         cancelModifierHotkey();   // Ctrl+Shift-click: the modifiers were for the click, so releasing them isn't the Ctrl+Shift hotkey
         _hotkeyVk = 0; _emojiVk = 0;   // a missed key-up (focus change, lock screen) must not swallow the next Alt+Z
-        if (excludedAppInFront()) return CallNextHookEx(_mouseHook, nCode, wParam, lParam);   // an excluded app: Vikey stays out
+        if (excludedAppInFront()) return CallNextHookEx(_mouseHook, nCode, wParam, lParam);   // an excluded app: LightKey stays out
         _autoFixUndo.active = false; TLNoteClick();
         if (vLanguage == 0) ResetEnglishWord(true);
         else vKeyHandleEvent(vKeyEvent::Mouse, vKeyEventState::MouseDown, 0);

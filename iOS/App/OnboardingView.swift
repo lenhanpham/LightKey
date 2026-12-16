@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Three steps: what Vikey does, add the keyboard in Settings, try it.
+/// Three steps: what LightKey does, add the keyboard in Settings, try it.
 struct OnboardingView: View {
     var done: () -> Void
     @State private var page = startPage
@@ -71,7 +71,7 @@ struct OnboardingView: View {
             VStack(spacing: 10) {
                 Text("Tự chuyển Anh/Việt\nkhi bạn gõ").font(.largeTitle.bold()).multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)   // never "…": short screens (the folded Duo) give up the spacers first
-                Text("Gõ tiếng Anh giữa câu tiếng Việt, Vikey tự sửa và chuyển chế độ cho bạn.")
+                Text("Gõ tiếng Anh giữa câu tiếng Việt, LightKey tự sửa và chuyển chế độ cho bạn.")
                     .font(.body).foregroundStyle(.secondary).multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -84,11 +84,11 @@ struct OnboardingView: View {
     private var addKeyboard: some View {
         VStack(alignment: .leading, spacing: 22) {
             Spacer()
-            Text("Thêm bàn phím Vikey").font(.largeTitle.bold()).fixedSize(horizontal: false, vertical: true)
+            Text("Thêm bàn phím LightKey").font(.largeTitle.bold()).fixedSize(horizontal: false, vertical: true)
             VStack(alignment: .leading, spacing: 16) {
-                Step(n: 1, text: "Mở Cài đặt của Vikey")
+                Step(n: 1, text: "Mở Cài đặt của LightKey")
                 Step(n: 2, text: "Chọn Bàn phím")
-                Step(n: 3, text: "Bật Vikey")
+                Step(n: 3, text: "Bật LightKey")
                 Step(n: 4, text: "Bật Cho phép Truy cập đầy đủ để rung khi gõ và nhập bằng giọng nói (không bắt buộc)")
             }
             Button { KeyboardStatus.openSettings() } label: {
@@ -96,9 +96,9 @@ struct OnboardingView: View {
             }
             .buttonStyle(.bordered).tint(Color.brand)
             if added {
-                Label("Đã thêm Vikey", systemImage: "checkmark.circle.fill").foregroundStyle(.green).font(.headline)
+                Label("Đã thêm LightKey", systemImage: "checkmark.circle.fill").foregroundStyle(.green).font(.headline)
             }
-            Text("Vikey dùng Truy cập đầy đủ để rung khi gõ phím và để nhập bằng giọng nói. Bàn phím không kết nối mạng, những gì bạn gõ không rời khỏi máy.")
+            Text("LightKey dùng Truy cập đầy đủ để rung khi gõ phím và để nhập bằng giọng nói. Bàn phím không kết nối mạng, những gì bạn gõ không rời khỏi máy.")
                 .font(.footnote).foregroundStyle(.secondary)
             Spacer(); Spacer()
         }
@@ -110,7 +110,7 @@ struct OnboardingView: View {
         VStack(alignment: .leading, spacing: 18) {
             Spacer()
             Text("Thử ngay").font(.largeTitle.bold())
-            Text("Chạm vào ô bên dưới, giữ 🌐 để chọn Vikey, rồi gõ thử \"tooi ddi meeting nhes\".")
+            Text("Chạm vào ô bên dưới, giữ 🌐 để chọn LightKey, rồi gõ thử \"tooi ddi meeting nhes\".")
                 .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             TextField("Gõ ở đây", text: $sample, axis: .vertical)
                 .lineLimit(3...6)

@@ -1,9 +1,9 @@
-package app.vikey.ime
+package app.lightkey.ime
 
 import android.content.Context
 import java.io.File
 
-/** Debug log of what each key press costs (Vikey app › Gỡ lỗi). No typed text: only timings, counts and key kinds. */
+/** Debug log of what each key press costs (LightKey app › Gỡ lỗi). No typed text: only timings, counts and key kinds. */
 object KBLog {
     private val buffer = ArrayList<String>()
     private val start = System.nanoTime()

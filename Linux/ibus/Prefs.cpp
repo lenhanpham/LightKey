@@ -8,15 +8,15 @@
 #include <cstring>
 #include <cstdio>
 #include <unistd.h>
-namespace vikey { namespace prefs {
+namespace lightkey { namespace prefs {
 static std::map<std::string, std::string> _v;   // settings.json: raw JSON value text: "123" or "\"str\""
 static std::map<std::string, std::string> _st;  // stats.json (TLStat_* counters): written only by the engine
 static bool isStat(const char* k) { return strncmp(k, "TLStat_", 7) == 0; }
 static std::string statsPath() { return dataDir() + "/stats.json"; }
 static bool _loaded = false; static std::mutex _m;
 static std::string env(const char* n, const std::string& d) { const char* e = getenv(n); return e && *e ? e : d; }
-std::string configDir() { return env("XDG_CONFIG_HOME", env("HOME", "/tmp") + "/.config") + "/vikey"; }
-std::string dataDir() { return env("XDG_DATA_HOME", env("HOME", "/tmp") + "/.local/share") + "/vikey"; }
+std::string configDir() { return env("XDG_CONFIG_HOME", env("HOME", "/tmp") + "/.config") + "/lightkey"; }
+std::string dataDir() { return env("XDG_DATA_HOME", env("HOME", "/tmp") + "/.local/share") + "/lightkey"; }
 std::string settingsPath() { return configDir() + "/settings.json"; }
 static void mkdirp(const std::string& p) { std::string cur; for (size_t i = 1; i <= p.size(); i++) if (i == p.size() || p[i] == '/') { cur = p.substr(0, i); mkdir(cur.c_str(), 0700); } }
 static std::string jstr(const std::string& s) { std::string o = "\""; for (unsigned char c : s) { if (c == '"' || c == '\\') { o += '\\'; o += c; } else if (c < 0x20) { char b[8]; snprintf(b, 8, "\\u%04x", c); o += b; } else o += c; } return o + "\""; }
@@ -63,7 +63,7 @@ static void loadInto(std::map<std::string, std::string>& _v, const std::string& 
     }
 }
 static bool saveMap(const std::map<std::string, std::string>& m, const std::string& path) {
-    std::string tmp = path + ".tmp" + std::to_string(getpid());   // the engine and vikey-settings both save: one temp file each
+    std::string tmp = path + ".tmp" + std::to_string(getpid());   // the engine and lightkey-settings both save: one temp file each
     std::ofstream f(tmp); f << "{\n"; bool first = true; for (auto& kv : m) { f << (first ? "" : ",\n") << jstr(kv.first) << ": " << kv.second; first = false; } f << "\n}\n"; f.close();
     if (f && rename(tmp.c_str(), path.c_str()) == 0) return true;
     ::remove(tmp.c_str());   // a failed write (disk full) keeps the good file

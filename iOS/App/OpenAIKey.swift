@@ -4,7 +4,7 @@ import Security
 /// The user's own OpenAI API key for voice input, in the app's Keychain. Only the app uses it: the keyboard never
 /// sees it and never talks to OpenAI.
 enum OpenAIKey {
-    private static let service = "com.devuap.vikey.openai"
+    private static let service = "com.devuap.lightkey.openai"
     private static let account = "api-key"
 
     static func load() -> String? {

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Exercise the built GTK guide with real GNOME and IBus GSettings schemas.
-Usage: python3 Linux/Tests/onboarding_test.py path/to/vikey-settings
+Usage: python3 Linux/Tests/onboarding_test.py path/to/lightkey-settings
 Needs: xvfb-run, xauth, dbus-run-session, dconf, the desktop and IBus schemas,
 python3-gi and the AT-SPI bindings. Runs with a temporary home and display.
 """
@@ -46,14 +46,14 @@ def run_cases(binary):
     ibus = Gio.Settings.new("org.freedesktop.ibus.general")
 
     def set_gnome(added):
-        sources = [("xkb", "us")] + ([("ibus", "vikey")] if added else [])
+        sources = [("xkb", "us")] + ([("ibus", "lightkey")] if added else [])
         if not gnome.set_value("sources", GLib.Variant("a(ss)", sources)):
             raise RuntimeError("could not set test GNOME sources")
         Gio.Settings.sync()
 
     def set_ibus(added):
-        # A similarly named entry must not be mistaken for Vikey.
-        engines = ["xkb:us::eng", "vikey-extra"] + (["vikey"] if added else [])
+        # A similarly named entry must not be mistaken for LightKey.
+        engines = ["xkb:us::eng", "lightkey-extra"] + (["lightkey"] if added else [])
         if not ibus.set_strv("preload-engines", engines):
             raise RuntimeError("could not set test IBus engines")
         Gio.Settings.sync()
@@ -76,10 +76,10 @@ def run_cases(binary):
                 if not start.get_action_iface().do_action(0):
                     raise AssertionError("could not start the guide")
                 if add_source:
-                    wait_for_widget("Đang chờ Vikey trong nguồn nhập…")
+                    wait_for_widget("Đang chờ LightKey trong nguồn nhập…")
                     next_button = wait_for_widget("Tiếp tục")
                     if next_button.get_state_set().contains(Atspi.StateType.SENSITIVE):
-                        raise AssertionError("Continue was enabled while waiting for Vikey")
+                        raise AssertionError("Continue was enabled while waiting for LightKey")
                     add_source(True)
                 wait_for_widget("Gõ thử")
                 print(f"PASS: {name}", flush=True)
@@ -99,7 +99,7 @@ def main():
     if len(sys.argv) != 2:
         raise SystemExit(__doc__)
 
-    with tempfile.TemporaryDirectory(prefix="vikey-onboarding-") as home:
+    with tempfile.TemporaryDirectory(prefix="lightkey-onboarding-") as home:
         runtime = Path(home, "run")
         runtime.mkdir(mode=0o700)
         env = dict(os.environ, HOME=home, XDG_CONFIG_HOME=f"{home}/config",
@@ -107,7 +107,7 @@ def main():
                    XDG_RUNTIME_DIR=str(runtime), GSETTINGS_BACKEND="dconf",
                    GDK_BACKEND="x11", GTK_A11Y="atspi")
         for key in ("DCONF_PROFILE", "IBUS_ADDRESS", "IBUS_ADDRESS_FILE",
-                    "GSETTINGS_SCHEMA_DIR", "VIKEY_GUIDE_STEP", "VIKEY_PREVIEW_SETUP"):
+                    "GSETTINGS_SCHEMA_DIR", "LIGHTKEY_GUIDE_STEP", "LIGHTKEY_PREVIEW_SETUP"):
             env.pop(key, None)
         command = ["xvfb-run", "-a", "dbus-run-session", "--", sys.executable,
                    __file__, "--session", os.path.abspath(sys.argv[1])]

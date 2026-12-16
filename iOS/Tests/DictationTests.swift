@@ -41,8 +41,8 @@ final class DictationTests: XCTestCase {
 
     func testCombineTurns() {
         // OpenAI's turns start with a space: joining them as they come gave "feature to  the Viki app"
-        XCTAssertEqual(Dictation.combine(["Let's add a feature to", " the Vikey app", "", "  "]), "Let's add a feature to the Vikey app")
-        XCTAssertEqual(Dictation.combine([" Let's add a feature to  the Vikey app\n"]), "Let's add a feature to the Vikey app")
+        XCTAssertEqual(Dictation.combine(["Let's add a feature to", " the LightKey app", "", "  "]), "Let's add a feature to the LightKey app")
+        XCTAssertEqual(Dictation.combine([" Let's add a feature to  the LightKey app\n"]), "Let's add a feature to the LightKey app")
         XCTAssertEqual(Dictation.combine([" Chiều nay"]), "Chiều nay")
         XCTAssertEqual(Dictation.combine([]), "")
     }

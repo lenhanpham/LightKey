@@ -1,6 +1,6 @@
 //
 //  TouchModel.cpp
-//  Vikey
+//  LightKey
 //
 
 #include "TouchModel.h"

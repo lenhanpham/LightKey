@@ -7,7 +7,7 @@ import UIKit
 /// opening, 24 MB after 15, past the limit after ~70. A bundle of its own, so its process holds nothing from other
 /// tests.
 ///
-/// The budget: a fresh Vikey keyboard process is ~17 MB in the simulator (`footprint`), iOS's part of it included.
+/// The budget: a fresh LightKey keyboard process is ~17 MB in the simulator (`footprint`), iOS's part of it included.
 /// The test runner already holds that part (UIKit), so what these tests add on top of the runner must stay under
 /// 40 − 17 = 23 MB, which leaves room.
 final class KeyboardMemoryTests: XCTestCase {

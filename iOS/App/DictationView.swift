@@ -1,7 +1,7 @@
 import SwiftUI
 import UIKit
 
-/// What the app shows when the keyboard's mic opened it (vikey://dictate): it's listening, what it hears, and how to
+/// What the app shows when the keyboard's mic opened it (lightkey://dictate): it's listening, what it hears, and how to
 /// get back to the app being typed in (iOS's ◀ at the top left).
 struct DictationScreen: View {
     @ObservedObject var service = DictationService.shared
@@ -34,8 +34,8 @@ struct DictationScreen: View {
         case .failed where s.failure == .noKey:
             keyForm
         case .failed where s.failure == .noMic:
-            Label("Vikey cần dùng micro", systemImage: "mic.slash").font(.title3.weight(.semibold))
-            Text("Bật Micro cho Vikey trong Cài đặt, rồi chạm micro trên bàn phím lần nữa.").foregroundStyle(.secondary).multilineTextAlignment(.center)
+            Label("LightKey cần dùng micro", systemImage: "mic.slash").font(.title3.weight(.semibold))
+            Text("Bật Micro cho LightKey trong Cài đặt, rồi chạm micro trên bàn phím lần nữa.").foregroundStyle(.secondary).multilineTextAlignment(.center)
             Button("Mở Cài đặt") { KeyboardStatus.openSettings() }.buttonStyle(.borderedProminent)
         case .failed:
             Label("Chưa nghe được", systemImage: "exclamationmark.triangle").font(.title3.weight(.semibold))
@@ -82,7 +82,7 @@ struct DictationScreen: View {
             }
             if service.armed {
                 BackHint(done: s.phase == .done && !s.text.isEmpty)
-                Text("Micro sẵn sàng tới \(service.armedUntil.formatted(date: .omitted, time: .shortened)). Chạm micro trên bàn phím để nói tiếp, không cần mở lại Vikey.")
+                Text("Micro sẵn sàng tới \(service.armedUntil.formatted(date: .omitted, time: .shortened)). Chạm micro trên bàn phím để nói tiếp, không cần mở lại LightKey.")
                     .font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center)
                 Button("Tắt micro", role: .destructive) { service.disarm() }
             } else {
@@ -94,7 +94,7 @@ struct DictationScreen: View {
     private var keyForm: some View {
         VStack(alignment: .leading, spacing: 12) {
             Label("Thêm khoá OpenAI", systemImage: "key").font(.title3.weight(.semibold))
-            Text("Vikey dùng khoá OpenAI API của bạn để chuyển giọng nói thành chữ. Tạo khoá tại platform.openai.com › API keys.")
+            Text("LightKey dùng khoá OpenAI API của bạn để chuyển giọng nói thành chữ. Tạo khoá tại platform.openai.com › API keys.")
                 .foregroundStyle(.secondary)
             SecureField("sk-…", text: $key)
                 .textContentType(.password).autocorrectionDisabled().textInputAutocapitalization(.never)
@@ -130,7 +130,7 @@ private struct BackHint: View {
         HStack(alignment: .top, spacing: 10) {
             Image(systemName: "arrow.up.left").font(.title2.weight(.semibold)).foregroundStyle(Color.brand)
             Text(done ? String(localized: "Chạm ◀ ở góc trên bên trái để quay lại ứng dụng bạn đang gõ. Chữ sẽ được nhập vào chỗ bạn đang gõ.")
-                      : String(localized: "Chạm ◀ ở góc trên bên trái để quay lại ứng dụng bạn đang gõ. Vikey vẫn nghe, chữ hiện trên bàn phím."))
+                      : String(localized: "Chạm ◀ ở góc trên bên trái để quay lại ứng dụng bạn đang gõ. LightKey vẫn nghe, chữ hiện trên bàn phím."))
                 .font(.callout)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -167,7 +167,7 @@ struct DictationSettings: View {
 
     var body: some View {
         Section {
-            Toggle(isOn: $on) { Tip("Nhập bằng giọng nói", "Nút micro trên thanh gợi ý của bàn phím. Lần đầu, Vikey mở ứng dụng để bật micro (iOS chỉ cho ứng dụng bật micro khi đang mở); bạn chạm ◀ để quay lại và nói. Sau đó micro sẵn sàng 5 phút, không cần mở lại. Cần Truy cập đầy đủ. Âm thanh chỉ được gửi tới OpenAI, bằng khoá của bạn, từ lúc bạn chạm micro tới lúc bấm Xong.") }
+            Toggle(isOn: $on) { Tip("Nhập bằng giọng nói", "Nút micro trên thanh gợi ý của bàn phím. Lần đầu, LightKey mở ứng dụng để bật micro (iOS chỉ cho ứng dụng bật micro khi đang mở); bạn chạm ◀ để quay lại và nói. Sau đó micro sẵn sàng 5 phút, không cần mở lại. Cần Truy cập đầy đủ. Âm thanh chỉ được gửi tới OpenAI, bằng khoá của bạn, từ lúc bạn chạm micro tới lúc bấm Xong.") }
             if on {
                 if let saved {
                     LabeledContent("Khoá OpenAI", value: OpenAIKey.masked(saved))

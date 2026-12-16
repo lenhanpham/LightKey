@@ -1,5 +1,5 @@
 //
-//  VikeyCore.h
+//  LightKeyCore.h
 //  The bridge between the SwiftUI app and the keyboard core (event tap + Telex engine).
 //
 #import <Foundation/Foundation.h>
@@ -8,11 +8,11 @@
 NS_ASSUME_NONNULL_BEGIN
 
 /// Posted on the main thread whenever the typing language changes (hotkey, auto switch, smart switch, menu).
-extern NSNotificationName const VikeyLanguageDidChangeNotification;
+extern NSNotificationName const LightKeyLanguageDidChangeNotification;
 
-@interface VikeyCore : NSObject
+@interface LightKeyCore : NSObject
 
-/// Vikey needs Accessibility permission to read and rewrite keystrokes.
+/// LightKey needs Accessibility permission to read and rewrite keystrokes.
 + (BOOL)isAccessibilityTrusted;
 /// Asks macOS for Accessibility permission (shows the system prompt the first time).
 + (void)requestAccessibility;
@@ -25,7 +25,7 @@ extern NSNotificationName const VikeyLanguageDidChangeNotification;
 
 /// 1 = Vietnamese, 0 = English.
 + (int)language;
-/// A language change made by the user from Vikey's UI (menu bar or settings).
+/// A language change made by the user from LightKey's UI (menu bar or settings).
 + (void)setLanguageByUser:(int)language;
 
 /// Re-reads settings from UserDefaults into the engine after the UI changed one.
@@ -35,7 +35,7 @@ extern NSNotificationName const VikeyLanguageDidChangeNotification;
 + (BOOL)autoSwitchEnabledForFrontApp;
 + (void)setAutoSwitchForFrontApp:(BOOL)on;
 + (BOOL)frontAppIsExcluded;
-/// Does Vikey stay out of this keyboard (input source id) unless the user chose otherwise? (Japanese, Chinese...)
+/// Does LightKey stay out of this keyboard (input source id) unless the user chose otherwise? (Japanese, Chinese...)
 + (BOOL)inputSourceIsIgnoredByDefault:(NSString *)sourceID;
 + (NSString *)frontAppName;
 

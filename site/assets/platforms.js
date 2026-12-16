@@ -5,13 +5,13 @@
   const NAME = { macos: "macOS", windows: "Windows", linux: "Linux", ios: "iOS", android: "Android", play: "Google Play" };
   const S = en
     ? { dl: os => `Download for ${os}`, store: "Download on the App Store", short: "Download", soon: "Soon",
-        h: os => `Vikey for ${os} is coming`, p: os => `Leave your email and we'll let you know when Vikey for ${os} is ready.`,
+        h: os => `LightKey for ${os} is coming`, p: os => `Leave your email and we'll let you know when LightKey for ${os} is ready.`,
         ph: "you@email.com", go: "Notify me", bad: "Please check your email address.", fail: "Something went wrong. Please try again.",
-        captcha: "Please complete the check above.", ok: "You're on the list", okp: os => `We'll email you once, when Vikey for ${os} is out.`, done: "Done", close: "Close" }
+        captcha: "Please complete the check above.", ok: "You're on the list", okp: os => `We'll email you once, when LightKey for ${os} is out.`, done: "Done", close: "Close" }
     : { dl: os => `Tải cho ${os}`, store: "Tải trên App Store", short: "Tải về", soon: "Sắp có",
-        h: os => `Vikey cho ${os} sắp có`, p: os => `Để lại email, Vikey sẽ báo bạn khi có bản cho ${os}.`,
+        h: os => `LightKey cho ${os} sắp có`, p: os => `Để lại email, LightKey sẽ báo bạn khi có bản cho ${os}.`,
         ph: "ban@email.com", go: "Báo cho tôi", bad: "Email chưa đúng, bạn kiểm tra lại nhé.", fail: "Có lỗi, bạn thử lại nhé.",
-        captcha: "Bạn hoàn tất bước xác minh ở trên nhé.", ok: "Đã ghi nhận", okp: os => `Vikey sẽ email bạn một lần, khi bản cho ${os} ra mắt.`, done: "Xong", close: "Đóng" };
+        captcha: "Bạn hoàn tất bước xác minh ở trên nhé.", ok: "Đã ghi nhận", okp: os => `LightKey sẽ email bạn một lần, khi bản cho ${os} ra mắt.`, done: "Xong", close: "Đóng" };
 
   const ua = navigator.userAgent;
   const os = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1) ? "ios"

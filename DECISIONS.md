@@ -1,6 +1,6 @@
-# Vikey decisions log
+# LightKey decisions log
 
-Product decisions for Vikey (tonyminibot/Vikey, based on OpenKey by Tuyen Mai), written as user stories.
+Product decisions for LightKey (tonyminibot/LightKey, based on OpenKey by Tuyen Mai), written as user stories.
 Each entry records what was asked, what was decided, and its status. Newest first.
 
 Status values: **Shipped** (in a build Tony has), **Agreed** (decided, not built yet), **Rejected**.
@@ -30,7 +30,7 @@ Status values: **Shipped** (in a build Tony has), **Agreed** (decided, not built
   - field layouts: @ and . for email, a number pad for number, phone and decimal fields, the 123 page for signed numbers, dates and times;
   - fat-finger guessing only on letter keys;
   - a tap on an empty strip never types the letter under it.
-- The corner element (LangMark): VI/EN in the strip's corner. Vikey's opening plays at most every 10 minutes, and a switch unfurls the language's name.
+- The corner element (LangMark): VI/EN in the strip's corner. LightKey's opening plays at most every 10 minutes, and a switch unfurls the language's name.
 - Space or Return on the 123 page goes back to ABC with the capital after ". ".
 - A touch cut off when the keyboard went away doesn't hold on to a key.
 - Nudges in the empty strip, with the same rules: a review invite after 100 clean auto switches, a bug report after the 2nd undo in a day.
@@ -49,7 +49,7 @@ Status values: **Shipped** (in a build Tony has), **Agreed** (decided, not built
 
 **Adapted to Android**
 
-- The review invite opens the Play listing, as iOS opens the App Store's review page. It shows only when Vikey came from Google Play.
+- The review invite opens the Play listing, as iOS opens the App Store's review page. It shows only when LightKey came from Google Play.
 - The number pads keep a Return column when the field has an action (Next, Done). Android apps don't put a Done bar above the pad as iOS apps do.
 - Web addresses get iOS's web search layout (the space bar and .), not its URL layout (. / .com, no space bar). Android's address bars, Chrome's too, are web-address fields that also take searches.
 - The decimal pad types "." (Android's number fields take that in every locale).
@@ -87,7 +87,7 @@ Status values: **Shipped** (in a build Tony has), **Agreed** (decided, not built
 - **Hotkey rules** (Mac, #59): the emoji hotkey needs Ctrl, Alt or Super (Shift+E would take every capital E); the two hotkeys never share keys, the default Alt+Z included (Linux compared with the default's old high bits and missed it); turning the picker on clears a collision left from before; a saved emoji hotkey that breaks these rules is cleared at start. Holding the emoji hotkey opens the picker once.
 - **Live cases** for the Mac's decisions since 1.0.26 (D48-D53, D56-D58, D60-D62, D69, letters kept on a restore), excluded apps and auto switch per app. The runner takes the shared cases' Windows key names ({down:alt}, {num1}, {home}), a setting per case and the language a case must end in.
 
-**What Linux can't do: excluded apps and auto switch per app in Wayland-only apps.** These follow the app in front, and Linux tells Vikey which app that is only for X11 windows: every app in an X11 session, XWayland apps on Wayland (the same limit per-app memory has, D45). On GNOME Wayland, GNOME Shell passes the text fields of every Wayland app to IBus through one input context of its own ("gnome-shell"), so an input method can't tell them apart. An app Vikey can't name is never excluded, follows the setting for every app, and the panel shows no per-app item for it. Most remote desktop clients on Linux run on X11/XWayland (TeamViewer, AnyDesk, VNC viewers, FreeRDP, Citrix, Horizon); Remmina and GNOME Connections run on Wayland by default, where only an X11 session (or `GDK_BACKEND=x11`) lets them be excluded.
+**What Linux can't do: excluded apps and auto switch per app in Wayland-only apps.** These follow the app in front, and Linux tells LightKey which app that is only for X11 windows: every app in an X11 session, XWayland apps on Wayland (the same limit per-app memory has, D45). On GNOME Wayland, GNOME Shell passes the text fields of every Wayland app to IBus through one input context of its own ("gnome-shell"), so an input method can't tell them apart. An app LightKey can't name is never excluded, follows the setting for every app, and the panel shows no per-app item for it. Most remote desktop clients on Linux run on X11/XWayland (TeamViewer, AnyDesk, VNC viewers, FreeRDP, Citrix, Horizon); Remmina and GNOME Connections run on Wayland by default, where only an X11 session (or `GDK_BACKEND=x11`) lets them be excluded.
 
 **Not ported (Mac-only):** Sparkle and installing updates, per-website memory (both approved as non-gaps in D46); the Mac's per-key front app and Spotlight lookups, ⌘, and the macOS 14/15 window sizing fixes; custom keyboard layouts (#130: Linux reads the character the layout types, not a key position, so the Mac's layout-language guess has no Linux twin); iPhone-only decisions (D59, D63-D67, D70, D71). D49-D52, D57, D58, D60, D61, D62 and D69 were already in the shared engine or the Linux core; they get live cases here.
 
@@ -103,7 +103,7 @@ Status values: **Shipped** (in a build Tony has), **Agreed** (decided, not built
 
 - **Main window with tabs** (Mac 1.0.30): Chung, Tự chuyển, Gõ tiếng Việt, Emoji, Loại trừ, with the Mac's icons, rows, copy, order and defaults. The window fits each tab and opens on the last tab. It keeps its top edge, unless a taller tab would go past the bottom of the screen: then it moves up. A tab taller than the screen stops at its edge and scrolls (#51).
 - **Teencode row** ("Chính tả teencode", D53, on by default). Until now the Windows core never read the setting, so teencode was always on.
-- **Excluded apps** (Mac 1.0.29/1.0.30). In the listed apps, Vikey leaves every key alone: no Telex, no auto switch, no Backspace undo, no emoji hotkey, and no language memory. The switch hotkey still works. Apps are matched by exe name. The list starts with the Windows remote-desktop clients: Remote Desktop Connection, the Remote Desktop client and Windows App sessions, TeamViewer, AnyDesk, RustDesk, Parsec, VNC viewers, Citrix Workspace, VMware Horizon, Moonlight. The tab shows only installed apps, with one "Thêm ứng dụng" menu (apps with a window open, then "Chọn ứng dụng khác…") and "Mặc định".
+- **Excluded apps** (Mac 1.0.29/1.0.30). In the listed apps, LightKey leaves every key alone: no Telex, no auto switch, no Backspace undo, no emoji hotkey, and no language memory. The switch hotkey still works. Apps are matched by exe name. The list starts with the Windows remote-desktop clients: Remote Desktop Connection, the Remote Desktop client and Windows App sessions, TeamViewer, AnyDesk, RustDesk, Parsec, VNC viewers, Citrix Workspace, VMware Horizon, Moonlight. The tab shows only installed apps, with one "Thêm ứng dụng" menu (apps with a window open, then "Chọn ứng dụng khác…") and "Mặc định".
 - **Auto switch per app in the tray menu** (Mac 1.0.29): "Tự chuyển ở <app>" for the app in front, or "<app>: đã loại trừ". A choice equal to the global setting isn't stored. Clicking the tray icon no longer makes the taskbar the app in front.
 - **Typing log** (#154): recording each word's keys is off by default, with the Mac's note. The window reads only the last 300 events, on a background thread: on Windows the thread that draws the windows also runs the keyboard hook.
 - **Frequently Used emoji ranked like Apple's** (D68), the same rule as the Mac panel. The old fading scores start the list once.
@@ -120,14 +120,14 @@ Status values: **Shipped** (in a build Tony has), **Agreed** (decided, not built
 
 ---
 
-## 72. Keyboards in the "Nâng cao" tab: the user chooses which keyboards Vikey types on (Mac)
+## 72. Keyboards in the "Nâng cao" tab: the user chooses which keyboards LightKey types on (Mac)
 
 **Status:** Proposed (pull request). Not in a build yet.
 
-**Problem.** Vikey guesses from a keyboard's language whether to stay out of the way (Japanese, Chinese, Korean...). The guess can be wrong for a keyboard the user made, and there was no way to change it.
+**Problem.** LightKey guesses from a keyboard's language whether to stay out of the way (Japanese, Chinese, Korean...). The guess can be wrong for a keyboard the user made, and there was no way to change it.
 
 **Decision.**
-- A new "Nâng cao" (Advanced) tab holds "Loại trừ" (excluded apps, moved from its own tab) and a "Bàn phím" section (maintainer: the feature is too specific for a tab of its own). The section lists keyboards the user added, each with a switch (Vikey types on it or not). "Thêm bàn phím" adds any keyboard macOS has, custom layouts included; the minus button removes it. A keyboard not in the list keeps Vikey's own guess. The choice beats the guess, both ways (it can turn Vikey on for a keyboard it would skip).
+- A new "Nâng cao" (Advanced) tab holds "Loại trừ" (excluded apps, moved from its own tab) and a "Bàn phím" section (maintainer: the feature is too specific for a tab of its own). The section lists keyboards the user added, each with a switch (LightKey types on it or not). "Thêm bàn phím" adds any keyboard macOS has, custom layouts included; the minus button removes it. A keyboard not in the list keeps LightKey's own guess. The choice beats the guess, both ways (it can turn LightKey on for a keyboard it would skip).
 
 **Tests.** Mac app level, run by hand on a Mac (see the pull request). `Engine/` and the other platforms are untouched.
 
@@ -137,23 +137,23 @@ Status values: **Shipped** (in a build Tony has), **Agreed** (decided, not built
 
 **Status:** Agreed (2026-12-02): built in 1.0.6 (70), hardened in 1.0.6 (71). Tony: "Cant you so something to collect the original error to fix the root cause?", then "I will install the version with launch log so I can give you the debug log when more future show up".
 
-**Why.** D70's crash happens inside iOS before any Vikey code runs, and the phone keeps nothing the user can find. Xcode's reports (13 of them) arrive days later, without what the phone was doing. 12 of the 13 hit a keyboard process 0-2 seconds after it started.
+**Why.** D70's crash happens inside iOS before any LightKey code runs, and the phone keeps nothing the user can find. Xcode's reports (13 of them) arrive days later, without what the phone was doing. 12 of the 13 hit a keyboard process 0-2 seconds after it started.
 
-**What.** Each keyboard process writes one line when it starts (`Keyboard/LaunchMark.m`, a C constructor: a few microseconds, before iOS starts any opening), and Vikey adds one when its controller loads, when the keyboard shows and when it closes, with the time since the start, the memory and Full Access. No typed text. The lines go to the keyboard's own Caches; with Full Access they move to the app group. No file lock (iOS kills a keyboard that it suspends while it holds one in the app group), and no file is written by two processes: each keyboard process writes only its own file; only that process turns it into a batch (or anyone, once the process is gone); each batch becomes its own file in the app group's launch-log folder, written whole and named after the batch (by UTC time that never goes back within a process), before the batch is deleted. A move cut off anywhere is sent again later as the same file, so no line is lost or doubled. The keyboard moves its lines when it shows and when it closes. The summary reads each process's lines in the order written (not by local time, which daylight saving can turn back), matches them to processes by pid (one whose start went out with the folder's oldest files begins at its first line left) and doesn't judge a process that is still running (by pid and boot time: a process from another boot is gone, whatever has its pid now). There is no clear button: the folder keeps itself to the newest 600 files, and a clear would have to reach lines still waiting in the keyboard. The menu's last stop is the last one in the log's order, shown as the time of that process's last line: it stopped after that. A process whose lines stop at its start line was stopped by iOS at launch; one that stops at "loaded" died in Vikey's own loading; one that stops at "shown" died while the keyboard was up.
+**What.** Each keyboard process writes one line when it starts (`Keyboard/LaunchMark.m`, a C constructor: a few microseconds, before iOS starts any opening), and LightKey adds one when its controller loads, when the keyboard shows and when it closes, with the time since the start, the memory and Full Access. No typed text. The lines go to the keyboard's own Caches; with Full Access they move to the app group. No file lock (iOS kills a keyboard that it suspends while it holds one in the app group), and no file is written by two processes: each keyboard process writes only its own file; only that process turns it into a batch (or anyone, once the process is gone); each batch becomes its own file in the app group's launch-log folder, written whole and named after the batch (by UTC time that never goes back within a process), before the batch is deleted. A move cut off anywhere is sent again later as the same file, so no line is lost or doubled. The keyboard moves its lines when it shows and when it closes. The summary reads each process's lines in the order written (not by local time, which daylight saving can turn back), matches them to processes by pid (one whose start went out with the folder's oldest files begins at its first line left) and doesn't judge a process that is still running (by pid and boot time: a process from another boot is gone, whatever has its pid now). There is no clear button: the folder keeps itself to the newest 600 files, and a clear would have to reach lines still waiting in the keyboard. The menu's last stop is the last one in the log's order, shown as the time of that process's last line: it stopped after that. A process whose lines stop at its start line was stopped by iOS at launch; one that stops at "loaded" died in LightKey's own loading; one that stops at "shown" died while the keyboard was up.
 
-**Where.** The Vikey app's hidden menu (tap Phiên bản 5 times): counts of each kind, the last stop, "Gửi nhật ký khởi động" to share the log. The times match Xcode's crash reports, so each stop can be paired with its stack.
+**Where.** The LightKey app's hidden menu (tap Phiên bản 5 times): counts of each kind, the last stop, "Gửi nhật ký khởi động" to share the log. The times match Xcode's crash reports, so each stop can be paired with its stack.
 
 **Tests.** `LaunchLogTests` (14): a writer whose file was taken, a clock set back, a process from another boot, a process whose start went out, a clock going back an hour, another process's file left alone while it runs, build 70's files still read, the summary (also with two processes interleaved), the start line's format and file, the move (in order, nothing left behind), a move cut off midway, waiting without access, and the folder's limit.
 
-## 70. Opening the keyboard: iOS's own crash no longer takes Vikey down (iOS)
+## 70. Opening the keyboard: iOS's own crash no longer takes LightKey down (iOS)
 
-**Status:** Rejected (2026-12-02): built in TestFlight 1.0.6 (68), removed in 1.0.6 (69). Asked 2026-11-30 (Tony: "Started seeing vikey crash again after upgrading my iphonr to the latest version. Ios 27.2.1", and he sees "the bare ios keyboard").
+**Status:** Rejected (2026-12-02): built in TestFlight 1.0.6 (68), removed in 1.0.6 (69). Asked 2026-11-30 (Tony: "Started seeing lightkey crash again after upgrading my iphonr to the latest version. Ios 27.2.1", and he sees "the bare ios keyboard").
 
-**Cause.** Xcode's crash reports: 14 crashes from 12 phones in two weeks (Vikey 1.0.2-1.0.5, iOS 18.7, 26.5-26.6 and 27.0-27.3), all with the same stack and no Vikey code on it. When a text field asks for the keyboard, iOS's ExtensionFoundation (`-[EXExtensionContextImplementation _willPerformHostCallback:]`) pings the app through an XPC proxy before it starts the keyboard. Sometimes the proxy says it takes the ping and then throws "`-[_NSXPCDistantObject ___nsx_pingHost:]`: unrecognized selector" (on iOS 18, logging that failure throws instead). Nothing catches it, the keyboard's process dies, and iOS shows its bare keyboard.
+**Cause.** Xcode's crash reports: 14 crashes from 12 phones in two weeks (LightKey 1.0.2-1.0.5, iOS 18.7, 26.5-26.6 and 27.0-27.3), all with the same stack and no LightKey code on it. When a text field asks for the keyboard, iOS's ExtensionFoundation (`-[EXExtensionContextImplementation _willPerformHostCallback:]`) pings the app through an XPC proxy before it starts the keyboard. Sometimes the proxy says it takes the ping and then throws "`-[_NSXPCDistantObject ___nsx_pingHost:]`: unrecognized selector" (on iOS 18, logging that failure throws instead). Nothing catches it, the keyboard's process dies, and iOS shows its bare keyboard.
 
-**What was tried.** `Keyboard/HostPingGuard.m` wrapped that iOS method when the keyboard loaded: an exception thrown before iOS went on was caught, and Vikey went on the way iOS does without the ping. In the simulator, with the exception forced, Vikey came up.
+**What was tried.** `Keyboard/HostPingGuard.m` wrapped that iOS method when the keyboard loaded: an exception thrown before iOS went on was caught, and LightKey went on the way iOS does without the ping. In the simulator, with the exception forced, LightKey came up.
 
-**Why it was removed.** On Tony's iPhone (build 68, 2026-12-02) Vikey came up, but its link to the text field was dead: keys moved the suggestion bar and no text reached the app (screen recording in Telegram). At other openings no keyboard showed, or iOS swapped in another keyboard after a couple of seconds of vibration. A keyboard that types nothing is worse than iOS's bare keyboard, so the guard is gone and the crash is back to how 1.0.5 handles it. The crash itself is still open.
+**Why it was removed.** On Tony's iPhone (build 68, 2026-12-02) LightKey came up, but its link to the text field was dead: keys moved the suggestion bar and no text reached the app (screen recording in Telegram). At other openings no keyboard showed, or iOS swapped in another keyboard after a couple of seconds of vibration. A keyboard that types nothing is worse than iOS's bare keyboard, so the guard is gone and the crash is back to how 1.0.5 handles it. The crash itself is still open.
 
 ## 69. A word typed twice: "hí hí" stays Vietnamese
 
@@ -173,7 +173,7 @@ Status values: **Shipped** (in a build Tony has), **Agreed** (decided, not built
 
 ## 68. Frequently Used emoji: kept without Full Access, ranked like Apple's (iOS, Mac)
 
-**Status:** Agreed (built), 2026-11-21 (Tony: "My wife is saying that vikey doesn't remember the 💖 emoji she used frequently. Can you check for bugs? Ideally our "frequently" definition should be the same as the default keyboard").
+**Status:** Agreed (built), 2026-11-21 (Tony: "My wife is saying that lightkey doesn't remember the 💖 emoji she used frequently. Can you check for bugs? Ideally our "frequently" definition should be the same as the default keyboard").
 
 **Cause.** The keyboard saved its picks (and the skin tone) in the app group. Without Full Access, iOS lets a keyboard read the app group but not write to it (Apple: "read-only access to the containing app's shared containers"). The write only lived in the keyboard's memory, so the picks were gone each time iOS restarted the keyboard. The simulator doesn't enforce this, so tests never saw it.
 
@@ -183,7 +183,7 @@ Status values: **Shipped** (in a build Tony has), **Agreed** (decided, not built
 - Every pick gets the next number. A pick made n picks ago weighs 1 / (1 + 0.1 n), and an emoji's score is the sum of its picks. Before, each pick added 1 and every older score was multiplied by 0.97, so a favorite faded much faster: a pick 100 picks ago weighed 0.05 (Apple: 0.09), 300 ago 0.0001 (Apple: 0.03).
 - The list keeps its order. A picked emoji moves to where its new score fits. A new emoji comes in while there are fewer than 30, or when it beats the last one, which then leaves. Only the first 30 show.
 - Once there are 1,000 picks, only the last 500 are kept.
-- Until there are enough picks, the block is still filled with Vikey's starter emoji.
+- Until there are enough picks, the block is still filled with LightKey's starter emoji.
 The Mac panel shares the code, so it changes the same way. Android, Windows and Linux keep the old fading scores for now.
 
 **Locked by:** `EmojiUsageTests`:
@@ -193,7 +193,7 @@ The Mac panel shares the code, so it changes the same way. Android, Windows and 
 
 ## 67. Each opening of the keyboard frees its views; the keyboard's memory is tested (iOS)
 
-**Status:** Agreed (built), 2026-11-18 (Tony: "vikey keyboard still crash, I see this just now"; "Pls add more tests to ensure vikey doesn't go pass 40MB mem usage ever").
+**Status:** Agreed (built), 2026-11-18 (Tony: "lightkey keyboard still crash, I see this just now"; "Pls add more tests to ensure lightkey doesn't go pass 40MB mem usage ever").
 
 **Cause.** iOS keeps one keyboard process for many openings and makes a new controller for each one. It frees the old controller but keeps its root view, and the keys, the strip and the emoji keyboard were still in it. So each opening kept ~0.5 MB. The real keyboard in the simulator, no typing: 17 MB after one opening, 24 MB after 15. Past iOS's limit for a keyboard (~48 MB) after about 70 openings, iOS kills it as it opens and shows its own keyboard instead. That leaves no crash report, and no JetsamEvent showed up on Tony's phone either.
 
@@ -201,7 +201,7 @@ The Mac panel shares the code, so it changes the same way. Android, Windows and 
 
 **Measuring.** `footprint -p <pid>` on the keyboard's process. UI tests (XCUITest, Maestro) load iOS's accessibility frameworks into the keyboard, ~25 MB more: the 50 MB of D66 was mostly that. Open the keyboard with `simctl launch` of a host app instead.
 
-**Locked by:** `VikeyMemoryTests` (a bundle of its own, so its process holds nothing from other tests):
+**Locked by:** `LightKeyMemoryTests` (a bundle of its own, so its process holds nothing from other tests):
 - `testAClosedKeyboardLeavesNothingBehind`: after typing and the emoji keyboard, a closed keyboard's key view and emoji keyboard are freed.
 - `testOpeningAgainAndAgainDoesNotGrow`: 30 more openings keep under 1.5 MB (+0.2 MB now; +12 MB without the fix).
 - `testALongSessionStaysUnder40MB`: three openings with ~120 words each in English and Vietnamese and an emoji search. What the keyboard adds to the test runner must stay under 40 − 17 MB (a fresh keyboard process is ~17 MB): ~8 MB now, ~25 MB as a keyboard.
@@ -210,7 +210,7 @@ The Mac panel shares the code, so it changes the same way. Android, Windows and 
 
 **Status:** Agreed (built), 2026-11-17 (Tony: "can we make the same improvement for VI mode as well regarding tap areas? but don't use apple as benchmark because apple keyboard for VN sucks").
 
-**Measured.** Our own typing test, not Apple: Vietnamese words from the eval sets, with the text before them, typed in the Telex keys people used (`vikey-data lm_vi/make_type_cases_vi.py`; social, tech and news sets). Each key is a tap scattered like a real touch (`TypingAccuracyTests`, TYPE_MODE=vi). The val split (4,800 words) was used to tune; the test split (4,800 other words) is the result.
+**Measured.** Our own typing test, not Apple: Vietnamese words from the eval sets, with the text before them, typed in the Telex keys people used (`lightkey-data lm_vi/make_type_cases_vi.py`; social, tech and news sets). Each key is a tap scattered like a real touch (`TypingAccuracyTests`, TYPE_MODE=vi). The val split (4,800 words) was used to tune; the test split (4,800 other words) is the result.
 
 **Decision.** In Vietnamese mode, while a word is under way, a touch goes by `TapModel` (D65) with the next Telex key's chances from the Vietnamese model, after the words before (`SuggestLM.nextKeys`):
 - The commonest 25,000 Vietnamese words are spelled in Telex, marks in place (aa aw ee oo ow uw dd) and the tone apart: "người" = nguwowi + f, also nguowi.
@@ -229,9 +229,9 @@ The odds are read between keys; a touch only looks them up. The followers of the
 
 **Status:** Agreed (built, TestFlight 1.0.4 (62, 63)), 2026-11-17 (Tony: "I want the key tap areas to be as close to apple as possible, in english mode").
 
-**Measured.** Apple's keyboard in the simulator: 48 typing situations (word starts after a word, words half typed), 200 touches each, scattered like real taps (`Tools/suggest/tapsample.py`, AppleRef `testTapMap`). 9,282 usable. `iOS/Tests/TapAreaBenchTests` puts the same touches through Vikey's own touch code; it reproduces the live keyboard on 99.2% of points.
-- Vikey types the same key as Apple at 91.2% of touches: 93.7% at word starts, 88.6% mid-word.
-- Apple agrees with itself only 93.8% when the same 300 points are tapped again: its key areas change with use. Where it does agree with itself, Vikey matches 94.1%.
+**Measured.** Apple's keyboard in the simulator: 48 typing situations (word starts after a word, words half typed), 200 touches each, scattered like real taps (`Tools/suggest/tapsample.py`, AppleRef `testTapMap`). 9,282 usable. `iOS/Tests/TapAreaBenchTests` puts the same touches through LightKey's own touch code; it reproduces the live keyboard on 99.2% of points.
+- LightKey types the same key as Apple at 91.2% of touches: 93.7% at word starts, 88.6% mid-word.
+- Apple agrees with itself only 93.8% when the same 300 points are tapped again: its key areas change with use. Where it does agree with itself, LightKey matches 94.1%.
 - Mid-word, Apple makes the letters the sentence expects bigger ("I want to th": i for think).
 
 **Decision.** In English mode, while a word is under way, a touch on a letter, space, delete or shift goes by `TapModel`, fitted to Apple's touches (`Tools/suggest/tapfit.py`; every 4th situation held out):
@@ -241,7 +241,7 @@ The odds are read between keys; a touch only looks them up. The followers of the
 
 Word starts and Vietnamese mode keep the engine's pick. At word starts the model did worse (93.9% → 92.6%).
 
-**Space above the bar, both modes** (Tony: "thank you" often came out "thanknyou"). A touch between the bottom letters and the space bar types space when two things hold: the word so far is a word in either language, and no word goes on with that letter. Telex's x and z are excepted in Vietnamese mode (tones). Vikey used to split that gap in half. Apple gives it to space when the word looks finished, and keeps letters there while the word can go on. English mid-word, TapModel already weighs space against the letters.
+**Space above the bar, both modes** (Tony: "thank you" often came out "thanknyou"). A touch between the bottom letters and the space bar types space when two things hold: the word so far is a word in either language, and no word goes on with that letter. Telex's x and z are excepted in Vietnamese mode (tones). LightKey used to split that gap in half. Apple gives it to space when the word looks finished, and keeps letters there while the word can go on. English mid-word, TapModel already weighs space against the letters.
 
 **Result.**
 - Held-out situations: mid-word 88.5% → 90.4% the same as Apple, all touches 91.3% → 92.2% (Apple vs itself: 93.8%).
@@ -254,7 +254,7 @@ Word starts and Vietnamese mode keep the engine's pick. At word starts the model
 
 **Status:** Shipped in TestFlight 1.0.4 (60, 61), 2026-11-17 (Tony: "add some test to make sure this never happen again").
 
-**Problem.** Builds 57-59: iOS sometimes showed its own keyboard instead of Vikey, right as it opened. Tony's phone had no crash report and no JetsamEvent: Vikey was too slow to come up, and iOS gave up on it. Since 57, opening read the suggestion models (~70 MB) on the main thread before the keyboard showed. That's slow when the files aren't in memory (after other apps pushed them out), so it happened only sometimes. Simulator, files not cached: opening took ~47 ms, 34-36 ms of it reading models.
+**Problem.** Builds 57-59: iOS sometimes showed its own keyboard instead of LightKey, right as it opened. Tony's phone had no crash report and no JetsamEvent: LightKey was too slow to come up, and iOS gave up on it. Since 57, opening read the suggestion models (~70 MB) on the main thread before the keyboard showed. That's slow when the files aren't in memory (after other apps pushed them out), so it happened only sometimes. Simulator, files not cached: opening took ~47 ms, 34-36 ms of it reading models.
 
 **Decision.**
 - Opening the keyboard reads no model file (any `*.bin` in the keyboard's bundle, now or later).
@@ -269,7 +269,7 @@ Word starts and Vietnamese mode keep the engine's pick. At word starts the model
 
 **Status:** Shipped in TestFlight 1.0.4 (58, 59), 2026-11-17 (Tony: "merge the PR").
 
-**Problem.** Tony: users feel they mistype more on Vikey than on the system keyboard. Measured in the simulator: 271 English words, every letter tapped with real finger scatter, the same taps on both keyboards. Tap areas weren't the gap (85% of points give the same letter; first letters come out right equally often). Autocorrect was: Apple fixed 56 of the 56 mistyped words, Vikey 52. D26 only tries one-key edits, and doesn't know the sentence.
+**Problem.** Tony: users feel they mistype more on LightKey than on the system keyboard. Measured in the simulator: 271 English words, every letter tapped with real finger scatter, the same taps on both keyboards. Tap areas weren't the gap (85% of points give the same letter; first letters come out right equally often). Autocorrect was: Apple fixed 56 of the 56 mistyped words, LightKey 52. D26 only tries one-key edits, and doesn't know the sentence.
 
 **Decision.** In English (English mode, or letters that can't be Vietnamese), at the space:
 - Every English word whose letters each lie near their tap is read back, up to two slips onto a neighbouring key. Each is scored by how close the taps were (D26's spread) and how likely the word is after the words before it (the English model in `SuggestLM`).
@@ -312,7 +312,7 @@ Live test on the Mac app: 34/34, 8 of them new Enter cases. In Chrome's address 
 - Any other key, a click or a switch in between ends the chance to undo.
 - Cost: undoing a wrong fix takes ⌫⌫ instead of ⌫.
 
-**Simulator.** `sim.cpp` now models the Backspace undo like `VikeyCore.mm` (the undo, the word kept as typed after it, a click ending it). `SIM_UNDO_ONE_STEP=1` gives the old one-step undo. `rtsim.cpp` has a new slip, late-punct: for 30% of the words that end with , . ? ! ; : the person types Space first, then Backspace, then the mark.
+**Simulator.** `sim.cpp` now models the Backspace undo like `LightKeyCore.mm` (the undo, the word kept as typed after it, a click ending it). `SIM_UNDO_ONE_STEP=1` gives the old one-step undo. `rtsim.cpp` has a new slip, late-punct: for 30% of the words that end with , . ? ! ; : the person types Space first, then Backspace, then the mark.
 
 **Result.** Late-punct slips that needed fixing by hand (chat x3 seeds + synthetic): 269/3502 with the one-step undo, 12/3502 with the two-step undo. The same words with the mark typed straight away: 12/3502, so the Backspace costs nothing now. Every other slip kind, the lazy-typer metrics and the goldens are unchanged. `driver/undo_test` has the new cases; Windows/Android and Linux live cases updated.
 
@@ -366,7 +366,7 @@ Tony rejected a first version that guessed from suffixes (any listed word + -s, 
 
 **Status:** Agreed (2026-10-31), asked in #28.
 
-**Problem.** In Telex, a lone `[` types ơ and `]` types ư, so typing brackets takes two presses. OpenKey had two Simple Telex styles for this, which Vikey removed when it forked.
+**Problem.** In Telex, a lone `[` types ơ and `]` types ư, so typing brackets takes two presses. OpenKey had two Simple Telex styles for this, which LightKey removed when it forked.
 
 **Decision.** A "Kiểu gõ" (typing style) setting on every platform, Telex by default:
 - **Telex:** as before. `[` gives ơ, `]` gives ư, a lone `w` gives ư.
@@ -381,7 +381,7 @@ Tony rejected a first version that guessed from suffixes (any listed word + -s, 
 
 **Status:** Agreed (2026-10-31), in PR #27.
 
-**Decision.** Vikey ships an Arch Linux package (`.pkg.tar.zst`, x64 and ARM64) next to the .deb and .rpm. CI repacks it from the .deb, so the files are the same. The download page lists Arch as supported and shows an Arch button on the Linux card.
+**Decision.** LightKey ships an Arch Linux package (`.pkg.tar.zst`, x64 and ARM64) next to the .deb and .rpm. CI repacks it from the .deb, so the files are the same. The download page lists Arch as supported and shows an Arch button on the Linux card.
 
 ---
 
@@ -488,9 +488,9 @@ If every listed change is intended, accept them with `Tools/autoswitch/check.sh 
 
 **Status:** Approved by Tony, 2026-10-30 (Telegram 247): "This is ok and approved." Do not raise these again.
 
-**Per-website memory.** Linux gives an input method no way to read the browser's address bar (no accessibility hook on Wayland, nothing in IBus). Vikey for Linux remembers the language per app only. Getting it would need a browser extension; not planned.
+**Per-website memory.** Linux gives an input method no way to read the browser's address bar (no accessibility hook on Wayland, nothing in IBus). LightKey for Linux remembers the language per app only. Getting it would need a browser extension; not planned.
 
-**Automatic install of updates.** Installing silently needs root or an apt/dnf repository. Vikey for Linux checks vikey.app/release.json once a day and shows a notification with a link to the download page; the user installs the new .deb/.rpm.
+**Automatic install of updates.** Installing silently needs root or an apt/dnf repository. LightKey for Linux checks lightkey.app/release.json once a day and shows a notification with a link to the download page; the user installs the new .deb/.rpm.
 
 ---
 
@@ -500,11 +500,11 @@ If every listed change is intended, accept them with `Tools/autoswitch/check.sh 
 
 **Decided**
 
-- The Linux core (`Linux/ibus/Core.cpp`) follows `VikeyCore.mm` again: undo then type on (D32), digits start a word (D33), look forward (D35); D39/D41/D42 come with the shared engine. Live cases for each in `Linux/Tests/cases-linux.tsv`.
+- The Linux core (`Linux/ibus/Core.cpp`) follows `LightKeyCore.mm` again: undo then type on (D32), digits start a word (D33), look forward (D35); D39/D41/D42 come with the shared engine. Live cases for each in `Linux/Tests/cases-linux.tsv`.
 - Switch sound: the Mac's two notes (`.caf` → `.wav`), played inside the engine with GStreamer, not the system bell.
-- Emoji picker: `vikey-settings --emoji`, a port of the Mac panel and its search (English, Vietnamese, Telex keys, Frequently Used, sections, arrows by row, Enter, Esc clears then closes, closes on click elsewhere). The engine opens it on the hotkey and types the choice into the app through the command file.
-- Guide (first run, menu "Hướng dẫn…"): the Mac's steps and copy; the Accessibility step becomes "add Vikey to the input sources", checked live on GNOME.
-- Menu "Kiểm tra cập nhật…" and a real "Tự động cập nhật" switch: a daily check of vikey.app/release.json with a notification; the user installs the package (no repo yet).
+- Emoji picker: `lightkey-settings --emoji`, a port of the Mac panel and its search (English, Vietnamese, Telex keys, Frequently Used, sections, arrows by row, Enter, Esc clears then closes, closes on click elsewhere). The engine opens it on the hotkey and types the choice into the app through the command file.
+- Guide (first run, menu "Hướng dẫn…"): the Mac's steps and copy; the Accessibility step becomes "add LightKey to the input sources", checked live on GNOME.
+- Menu "Kiểm tra cập nhật…" and a real "Tự động cập nhật" switch: a daily check of lightkey.app/release.json with a notification; the user installs the package (no repo yet).
 - "Ghi nhận" in About (the Mac list without Sparkle). Every row name and tip re-checked against MainView.swift.
 - Not matched: per-website memory (needs a browser extension), positioning the picker as a pure Wayland client (it runs on XWayland), installing updates by itself (`Linux/PLAN.md`).
 
@@ -517,29 +517,29 @@ If every listed change is intended, accept them with `Tools/autoswitch/check.sh 
 
 **Decided (Windows)**
 
-- The platform core (`Windows/App/Core.cpp`) has every VikeyCore.mm change since 1.0.14: Backspace undo then typing on (D32), digits start a word (D33), look forward (D35), the emoji hotkey, and the "sparkle" switch sound (the Mac's two .caf files as WAV resources). D39, D41 and D42 come with the shared engine. Live test: 23 cases (9 new, one per rule), all pass in the ARM64 VM.
+- The platform core (`Windows/App/Core.cpp`) has every LightKeyCore.mm change since 1.0.14: Backspace undo then typing on (D32), digits start a word (D33), look forward (D35), the emoji hotkey, and the "sparkle" switch sound (the Mac's two .caf files as WAV resources). D39, D41 and D42 come with the shared engine. Live test: 23 cases (9 new, one per rule), all pass in the ARM64 VM.
 - Emoji picker: same search (English, Vietnamese, Telex keys, emoticons), same layout (Frequently Used first, sections, 9 columns), same keys. A popup that never takes the focus; the keyboard hook hands it the keys, so the app in front keeps its caret. Drawn with Direct2D/DirectWrite: GDI+ can't draw colour emoji. Country flags are left out: Windows' emoji font draws them as two letters.
-- Onboarding: the Mac's steps minus Accessibility (welcome with the Telex table, practice, hotkey + sound, emoji). Tray menu and About match the Mac (Hướng dẫn…, Gửi góp ý…, vikey.app · GitHub · Ghi nhận); Ghi nhận opens an Acknowledgements window (TweetNaCl and Inno Setup instead of Sparkle).
+- Onboarding: the Mac's steps minus Accessibility (welcome with the Telex table, practice, hotkey + sound, emoji). Tray menu and About match the Mac (Hướng dẫn…, Gửi góp ý…, lightkey.app · GitHub · Ghi nhận); Ghi nhận opens an Acknowledgements window (TweetNaCl and Inno Setup instead of Sparkle).
 - Windows open in the middle of the screen with the mouse. Settings rows are 34 px so the window, with the emoji rows, fits a 1366×768 screen.
-- No UI Automation polling while a Vikey window is in front: it stalled Vikey's UI thread for seconds.
+- No UI Automation polling while a LightKey window is in front: it stalled LightKey's UI thread for seconds.
 
 **Details:** `Windows/PLAN.md`.
 
 ---
-## 43. Vikey for Android
+## 43. LightKey for Android
 
 **Status:** Built 2026-10-29 on branch `android` (release build signed, live test 14/14 on the emulator). Publishing waits for a try on Tony's phone.
 
-**User story.** As a Vikey user on Android, I want the same keyboard as on iPhone: Telex, auto switch, suggestions, auto-correct, emoji, in the same layout and with the same settings.
+**User story.** As a LightKey user on Android, I want the same keyboard as on iPhone: Telex, auto switch, suggestions, auto-correct, emoji, in the same layout and with the same settings.
 
 **Decisions**
 
 - An `InputMethodService` with one Canvas-drawn keyboard view, not Compose: touches are handled by the view itself so fast two-thumb typing never loses a key, the same reason the iOS keyboard handles touches in one `UIView`.
-- Same engine, same driver: `Engine/` is built with the NDK; `vikey_jni.cpp` is the Android twin of `VKDriver.mm`, and the IME logic is a port of `KeyboardViewController.swift` (text context kept locally; one `getTextBeforeCursor` only when the app reports an outside change).
+- Same engine, same driver: `Engine/` is built with the NDK; `lightkey_jni.cpp` is the Android twin of `VKDriver.mm`, and the IME logic is a port of `KeyboardViewController.swift` (text context kept locally; one `getTextBeforeCursor` only when the app reports an outside change).
 - The keyboard owns its background and keeps the keys above the gesture bar (Android 15 edge-to-edge).
-- Haptics don't need a permission on Android, so "Rung khi gõ" is on without the Full Access step; the onboarding's step 4 is "switch to Vikey" instead.
+- Haptics don't need a permission on Android, so "Rung khi gõ" is on without the Full Access step; the onboarding's step 4 is "switch to LightKey" instead.
 - Emoji: the device's font decides what is shown (`Paint.hasGlyph`) instead of an OS-version table.
-- Distribution: a signed APK on the GitHub release + vikey.app first (the download page already has the Android card); Google Play once the company account exists (D-U-N-S found, signup in progress, [[google-play-console]]).
+- Distribution: a signed APK on the GitHub release + lightkey.app first (the download page already has the Android card); Google Play once the company account exists (D-U-N-S found, signup in progress, [[google-play-console]]).
 - Minimum Android 8.0 (API 26); arm64 + x86_64 (emulator) only.
 
 **Details:** `Android/PLAN.md`.
@@ -587,17 +587,17 @@ If every listed change is intended, accept them with `Tools/autoswitch/check.sh 
 
 **Result.** Locked test unchanged: 99.88%, caps group 1.75%. Rules: D39 (2 cases).
 
-## 38. Vikey for Linux
+## 38. LightKey for Linux
 
 **Status:** Shipped 2026-10-29 as part of 1.0.14 (branch `linux` → main), Phases 0–6 of `Linux/PLAN.md`.
 
-**User story.** As a Linux user, I want the same Vikey as on the Mac: same engine, same auto switch, same settings window.
+**User story.** As a Linux user, I want the same LightKey as on the Mac: same engine, same auto switch, same settings window.
 
 **Decided**
 
-- Vikey is an **IBus engine** (`ibus-engine-vikey`): the only way to type in every app on X11 and Wayland. No pre-edit; text is committed straight, as on Mac/Windows.
+- LightKey is an **IBus engine** (`ibus-engine-lightkey`): the only way to type in every app on X11 and Wayland. No pre-edit; text is committed straight, as on Mac/Windows.
 - Same engine, same rule lock on Linux CI (x64 + ARM64). The platform core (`Linux/ibus/Core.cpp`) is the Windows/macOS state machine with an output sink.
-- `vikey-settings` (GTK4 + libadwaita) mirrors the Mac window row by row; the IBus panel menu mirrors the menu bar. Settings in `~/.config/vikey/settings.json`; the engine watches it. Language switches go through a one-shot command file.
+- `lightkey-settings` (GTK4 + libadwaita) mirrors the Mac window row by row; the IBus panel menu mirrors the menu bar. Settings in `~/.config/lightkey/settings.json`; the engine watches it. Language switches go through a one-shot command file.
 - Per-app memory from the X11 focus window (XWayland apps only under Wayland). Per-website memory is not available (would need a browser extension). Auto update is left to the package manager (apt/dnf repo later).
 - Packages: .deb (Ubuntu/Debian) and .rpm (Fedora) from CPack, x64 + ARM64, published with `release.sh --linux`.
 
@@ -613,11 +613,11 @@ If every listed change is intended, accept them with `Tools/autoswitch/check.sh 
 
 **Decided.** Not shipped. Engine support stays, off unless counts are loaded (`vAutoSwitchSetCapitalised`, `SIM_CAP`).
 
-## 36. Vikey for Windows
+## 36. LightKey for Windows
 
 **Status:** Agreed 2026-10-29, built on branch `windows` (Phases 0–5 of `Windows/PLAN.md` done); ships after the code-signing certificate arrives.
 
-**User story.** As a Windows user, I want the same Vikey as on the Mac: same engine, same auto switch, same settings window, same words.
+**User story.** As a Windows user, I want the same LightKey as on the Mac: same engine, same auto switch, same settings window, same words.
 
 **Decided**
 
@@ -704,9 +704,9 @@ If every listed change is intended, accept them with `Tools/autoswitch/check.sh 
 **Asked by Tony.** Tune against one set and keep another locked; "make sure we have a good mix in each, i don't want our engine to be tuned toward a specific topic/use-case".
 
 **Decided.**
-- Every test source is split 50/50 by message (md5 of the line, stable): `val` (tune against) and `test` (locked: only for reporting, never for choosing). 20% of our crawl leaves the counting text and is split between them. Built by `vikey-data/evalsets/build.py`; VietMix splits stay local.
+- Every test source is split 50/50 by message (md5 of the line, stable): `val` (tune against) and `test` (locked: only for reporting, never for choosing). 20% of our crawl leaves the counting text and is split between them. Built by `lightkey-data/evalsets/build.py`; VietMix splits stay local.
 - Groups: social/chat (synthetic chat, ViLexNorm, ViCTSD, VietMix, news/car-forum comments), tech (Tinhte, Viblo, tech forums), news (VnExpress), mixed (synthetic everyday), Vietnamese-only, English-only. The headline is the macro average: each group counts the same, whatever its size. All-caps typing is a guardrail reported beside it.
-- `vikey-data/evalsets/run.py val` is what tuning looks at; `run.py test` only for release numbers. check.sh's ViLexNorm auto-correct lock uses the val half.
+- `lightkey-data/evalsets/run.py val` is what tuning looks at; `run.py test` only for release numbers. check.sh's ViLexNorm auto-correct lock uses the val half.
 - Found and fixed a leak: the keep-list read the Tinhte test set. Web data is being filtered of test-set domains.
 - Baseline (current engine): val 99.85%, locked test 99.86% (macro, lazy typist). Groups (test): social 0.25%, tech 0.23%, news 0.08%, mixed 0.23%, Vietnamese-only 0.01%, English-only 0.03% wrong words; caps 2.70%.
 
@@ -717,7 +717,7 @@ If every listed change is intended, accept them with `Tools/autoswitch/check.sh 
 **Asked by Tony.** "we need about 10 times data both vietnamese and english"; "Early Switch: if we detect 3 words in a row that are clearly in VN/EN, switch right away".
 
 **Decided.**
-- 93M words of spam-filtered web Vietnamese (FineWeb-2 incl. a forum/chatty slice, HPLT 2, MADLAD-400; ODC-By/CC0; `vikey-data/bulk`) mixed half and half into the Vietnamese frequencies, lower-only like the chat crawl (D27). English used inside that Vietnamese text raises those English words. Lazy wrong words vs 1.0.13: chat 0.26 → 0.25%, everyday mixed 0.23 → 0.22%, Vietnamese-only 0.05 → 0.04%, VietMix 0.69 → 0.65%, others equal; fewer manual switches.
+- 93M words of spam-filtered web Vietnamese (FineWeb-2 incl. a forum/chatty slice, HPLT 2, MADLAD-400; ODC-By/CC0; `lightkey-data/bulk`) mixed half and half into the Vietnamese frequencies, lower-only like the chat crawl (D27). English used inside that Vietnamese text raises those English words. Lazy wrong words vs 1.0.13: chat 0.26 → 0.25%, everyday mixed 0.23 → 0.22%, Vietnamese-only 0.05 → 0.04%, VietMix 0.69 → 0.65%, others equal; fewer manual switches.
 - "aj", "ej", "oj", "ix" are not English words (subtitle junk): "aj" is ạ, also right after English ("esports ạ"). Contraction stems (didn, wasn…) are English.
 - **Early Switch rejected (Tony, after the numbers):** switching after 3 words that can only be one language. To-Vietnamese never fires (the first Vietnamese-only word already switches); to-English helped synthetic chat (0.23 → 0.21%) but broke real code-mixed text, where English phrases are followed by Vietnamese again ("predict stock price v ạ"): ViLexNorm 14 words broken, 0 fixed. Kept in the simulator only (`SIM_EARLY=N`).
 
@@ -728,7 +728,7 @@ If every listed change is intended, accept them with `Tools/autoswitch/check.sh 
 **Asked by Tony.** "see if anything we can improve (which can apply to both macOS + iOS app)" after the VietMix dataset (real Vietnamese–English code-mixed posts, held out).
 
 **Decided.**
-- Vietnamese word frequencies now mix the subtitles with 2.5M words of our own crawl of Vietnamese forums and comments (`vikey-data/freq/count_informal.py`, `build_dict.py`). Chat can only lower a formal-only syllable (vía, mêm) or add a chat word (ạ, đc, đt); it never raises a word the subtitles have ("lít", "thí" are common in car forums, but "list", "this" are what mixed typing means: raising them broke "This is" typed in VI mode).
+- Vietnamese word frequencies now mix the subtitles with 2.5M words of our own crawl of Vietnamese forums and comments (`lightkey-data/freq/count_informal.py`, `build_dict.py`). Chat can only lower a formal-only syllable (vía, mêm) or add a chat word (ạ, đc, đt); it never raises a word the subtitles have ("lít", "thí" are common in car forums, but "list", "this" are what mixed typing means: raising them broke "This is" typed in VI mode).
 - English words that Vietnamese chat uses get at least their in-chat frequency; "meme" added.
 - đ shorthand with no vowel (đ, đc, đt, đk) counts as Vietnamese.
 - Restoring a foreign word puts back the keys Telex undid on the way: "deepseek", not "deepsek" (only for 2+ vowel groups: "cuooocf" keeps the Telex undo).
@@ -753,7 +753,7 @@ If every listed change is intended, accept them with `Tools/autoswitch/check.sh 
 - Settings: "Gợi ý từ" and "Tự sửa lỗi gõ", both on by default. The strip only shows when one of them is on.
 - The strip is worked out after the key's text is sent, so it never delays typing.
 
-- Tested on real data (vikey-data/public, private): finger scatter calibrated on 60k real taps (Google TSI, Aalto): ~1.8 mm, i.e. 0.30 key width × 0.20 key height on iPhone; the model uses σ 0.35 × 0.25.
+- Tested on real data (lightkey-data/public, private): finger scatter calibrated on 60k real taps (Google TSI, Aalto): ~1.8 mm, i.e. 0.30 key width × 0.20 key height on iPhone; the model uses σ 0.35 × 0.25.
 - A keep-list of 16k words people really type (shorthand, teencode, slang, brands: ntn, cta, xog…), from 2.65M words of crawled Vietnamese forums/comments (`Engine/KeepWords.inc`, `Tools/autoswitch/keep/gen_inc.py`). Real social comments (ViLexNorm, held out): right words broken 0.17% → 0.06%.
 - A long non-word gets a rarer fix (floor −4 for 6+ letters): real English typos (GitHub Typo Corpus) fixed 15% → 33% ("occured", "funtion", "defualt").
 
@@ -787,7 +787,7 @@ If every listed change is intended, accept them with `Tools/autoswitch/check.sh 
 
 **Status:** Done 2026-10-28 (1.0.12). Rule cases D23.
 
-**Asked by Tony.** "Check and see if there is any easy win we can do to improve metrics." Found by ranking the wrong words on the new 1.8M-word test data (vikey-data).
+**Asked by Tony.** "Check and see if there is any easy win we can do to improve metrics." Found by ranking the wrong words on the new 1.8M-word test data (lightkey-data).
 
 **Decided.**
 - VN mode: a word with 2+ capitals that Telex turned into a rare (under ~3 per million) or invalid syllable is an acronym or a name: keys put back and English (NÁ → NAS, HĐ → HDD, ỐM → OSMO). Vietnamese acronyms where only đ changed stay (VĐV, HĐND, BĐS). A doubled tone key in a capitalized word keeps both presses (ASUS, not AUS).
@@ -884,8 +884,8 @@ Neighbors as the main signal made things worse (mixed text puts English nouns ne
 **Asked by Tony.** "Add auto update and check for update feature to the app."
 
 **Decided.**
-- Sparkle 2. Feed at vikey.app/appcast.xml, written by `release.sh`. Updates are EdDSA-signed; the private key is `~/.secrets/vikey_sparkle_ed25519`, the public key is in Info.plist.
-- On by default: checks daily, downloads in the background, installs when Vikey quits (or after the user confirms). The "Tự động cập nhật" toggle in the main window turns it off.
+- Sparkle 2. Feed at lightkey.app/appcast.xml, written by `release.sh`. Updates are EdDSA-signed; the private key is `~/.secrets/lightkey_sparkle_ed25519`, the public key is in Info.plist.
+- On by default: checks daily, downloads in the background, installs when LightKey quits (or after the user confirms). The "Tự động cập nhật" toggle in the main window turns it off.
 - Menu: "Kiểm tra cập nhật…" checks now and shows Sparkle's window (in Vietnamese).
 - Tested end to end with a local 1.0.5 test build: automatic install on quit, and the manual check → install → relaunch.
 
@@ -898,7 +898,7 @@ Neighbors as the main signal made things worse (mixed text puts English nouns ne
 **Decided.**
 - Per-site memory starts off. Turning it on reads the active tab of every running supported browser once, which shows macOS's Automation prompt right away. If the user refuses, the option turns back off and an alert links to System Settings › Automation.
 - Every setting in the main window has a (?) after its title: tooltip on hover, popover on click.
-- The Gỡ lỗi (typing log) menu is not in the menu bar icon's menu. It lives in the Vikey app menu (shown while a Vikey window is open), always visible there (Tony 2026-10-28).
+- The Gỡ lỗi (typing log) menu is not in the menu bar icon's menu. It lives in the LightKey app menu (shown while a LightKey window is open), always visible there (Tony 2026-10-28).
 
 ## 14. Quotes and apostrophes end a word
 
@@ -917,7 +917,7 @@ Neighbors as the main signal made things worse (mixed text puts English nouns ne
 
 **Asked by Tony.** "Can we detect this sooner? Ideally correct at 'thí makes'. Currently I type 'thí makes' and 'thí' is still not changed."
 
-**Rule (D13).** A word that looks the same in both modes but is English-only ("makes"), right after an ambiguous word that stayed Vietnamese ("thí", which reads as "this"), means the pair is English. Vikey switches at "makes" and fixes "thí" → "this".
+**Rule (D13).** A word that looks the same in both modes but is English-only ("makes"), right after an ambiguous word that stayed Vietnamese ("thí", which reads as "this"), means the pair is English. LightKey switches at "makes" and fixes "thí" → "this".
 - It fires only when the immediately preceding word is ambiguous and its English reading is at least AS_PLAIN_MARGIN = 15 points (about 30×) more common than its Vietnamese one. "this" vs "thí" clears that by 20.
 
 **Measured**
@@ -957,17 +957,17 @@ Neighbors as the main signal made things worse (mixed text puts English nouns ne
 - **Where it lives now:** the menu bar submenu "Gỡ lỗi" → "Ghi nhật ký gõ" turns it on. "Xem nhật ký gõ…" opens the window and is disabled while logging is off. The main window no longer has a log row.
 - **Website:** every mention is removed (changelog, FAQ, privacy). The README documents it under "Debug typing log".
 - **Recording keys is off by default too (issue #15).** Turning the log on records counts and, for each switch, the time, app bundle ID, and site host. The keys of each word are recorded only after "Ghi lại phím gõ của từng từ" is switched on in the log window. An exclusion list cannot cover every app with a built-in terminal, so a `sudo` password typed in an IDE terminal would otherwise be logged.
-- **Credits:** the main window footer is gone. The standard About panel ("Giới thiệu Vikey" in the menu) shows Tony Dinh, the OpenKey/Tuyen Mai credit, GPL-3.0, and links to vikey.app and GitHub. The Info.plist copyright is "© 2026 Tony Dinh".
-- **Repo:** the GitHub repo's website is set to https://vikey.app.
+- **Credits:** the main window footer is gone. The standard About panel ("Giới thiệu LightKey" in the menu) shows Tony Dinh, the OpenKey/Tuyen Mai credit, GPL-3.0, and links to lightkey.app and GitHub. The Info.plist copyright is "© 2026 Tony Dinh".
+- **Repo:** the GitHub repo's website is set to https://lightkey.app.
 
 ---
 
-## 11. vikey.app, open-source release, compact window
+## 11. lightkey.app, open-source release, compact window
 
-**Status:** Done 2026-10-28. Vikey 1.0.0 is public at https://vikey.app and on GitHub Releases.
+**Status:** Done 2026-10-28. LightKey 1.0.0 is public at https://lightkey.app and on GitHub Releases.
 
 **Asked by Tony.**
-- Buy vikey.app and make a free, open-source website like clipaudit.app.
+- Buy lightkey.app and make a free, open-source website like clipaudit.app.
 - Add the author Tony Dinh, while still crediting OpenKey by Tuyen Mai.
 - Opening the app while it runs shows the main window.
 - Make the main window smaller and drop the sidebar.
@@ -975,16 +975,16 @@ Neighbors as the main signal made things worse (mixed text puts English nouns ne
 
 **Decisions**
 
-- **Domain.** vikey.app was registered on the Cloudflare dedicated account ($8.20; renews at $14.20).
-  - Hosting: Pages project "vikey".
+- **Domain.** lightkey.app was registered on the Cloudflare dedicated account ($8.20; renews at $14.20).
+  - Hosting: Pages project "lightkey".
   - www redirects to the apex with a 301.
   - Always-HTTPS is on.
 - **Website.** Vietnamese, ClipAudit's layout and style, indigo.
-  - **Home hero:** the typing demo is replayed from frames that the real engine produced key by key (`harness frames`), so the site shows exactly what Vikey does.
+  - **Home hero:** the typing demo is replayed from frames that the real engine produced key by key (`harness frames`), so the site shows exactly what LightKey does.
   - **Screenshots:** 2x, taken on a BetterDisplay HiDPI virtual screen.
   - **Pages:** download (DMG plus checksum), changelog, FAQ, privacy.
   - **Copy review:** reviewed by a subagent (avoid-AI-writing and copywriting rules). That fixed two factual errors: keystroke logging is on by default, and Firefox has no per-site memory.
-  - **Phones:** the download button leads to /download, which explains that Vikey is for Mac.
+  - **Phones:** the download button leads to /download, which explains that LightKey is for Mac.
 - **Release.** `Tools/release/release.sh <version>` runs:
   1. bump the version;
   2. the engine rule lock;
@@ -997,17 +997,17 @@ Neighbors as the main signal made things worse (mixed text puts English nouns ne
 - **App.**
   - **Window:** one compact window (460 points wide): a language switch on top, then hotkey, auto-switch, typing settings and launch at login, with an author/credit footer.
   - **History:** the typing history opens in its own window.
-  - **Reopening:** reopening Vikey shows the main window, and opening it by hand also shows the window.
+  - **Reopening:** reopening LightKey shows the main window, and opening it by hand also shows the window.
 - **Bug found while taking screenshots.** Letting the window track the SwiftUI content size live crashed AppKit's constraint pass on a HiDPI (Retina) screen. The window is now sized once from the content.
 
 ---
 
-## 10. Vikey: new name, new app, fewer features
+## 10. LightKey: new name, new app, fewer features
 
 **Status:** In progress 2026-10-28.
 
 **Asked by Tony.**
-- "I want to make this official. Let's call this project Vikey."
+- "I want to make this official. Let's call this project LightKey."
 - Rename everything, including the repo and package name.
 - Rebuild the UI in modern SwiftUI.
 - Remove VNI.
@@ -1018,10 +1018,10 @@ He approved Otto's suggested cuts and added: "gõ tắt: remove".
 **Decisions**
 
 - **Name.**
-  - Repo: tonyminibot/Vikey.
-  - App: Vikey.
-  - Bundle ID: com.devuap.vikey.
-  - Core: VikeyCore.
+  - Repo: tonyminibot/LightKey.
+  - App: LightKey.
+  - Bundle ID: com.devuap.lightkey.
+  - Core: LightKeyCore.
   - Credit: "based on OpenKey by Tuyen Mai" is kept in the About screen, the file headers and the README, as GPL-3.0 requires.
 - **Kept**
   - Telex, with modern or classic tone placement.
@@ -1050,7 +1050,7 @@ He approved Otto's suggested cuts and added: "gõ tắt: remove".
 - **New app.**
   - SwiftUI menu bar app (MenuBarExtra, macOS 13+), generated with xcodegen.
   - Settings window: General, Typing, Auto switch, About.
-  - Accessibility onboarding that starts Vikey as soon as permission is granted.
+  - Accessibility onboarding that starts LightKey as soon as permission is granted.
   - Typing-log window and hotkey recorder.
   - SMAppService for launch at login.
   - OpenKey's settings, per-app/per-site memory and typing log are migrated on first launch.
@@ -1140,9 +1140,9 @@ With no manual switching at all, wrong words go 9.8% → 1.2% (chat) and 3.2% �
 
 **Status:** Built 2026-10-28 and sent as OpenKey-2.0.4-log. Tony uses it and sends the log for tuning.
 
-**User story.** As the user, I want Vikey to record how often I switch language by hand versus how often it switches for me, plus what I typed, so the engine can be tuned. The goal is the fewest manual switches.
+**User story.** As the user, I want LightKey to record how often I switch language by hand versus how often it switches for me, plus what I typed, so the engine can be tuned. The goal is the fewest manual switches.
 
-**What is recorded.** The log is `~/Library/Application Support/Vikey/typing-log.jsonl`, one JSON object per line. The file is user-only (0600) and rotates at 20 MB, keeping one old file.
+**What is recorded.** The log is `~/Library/Application Support/LightKey/typing-log.jsonl`, one JSON object per line. The file is user-only (0600) and rotates at 20 MB, keeping one old file.
 
 | Event | When | Fields |
 |---|---|---|
@@ -1198,7 +1198,7 @@ Word recording can be turned off in the log window. Nothing leaves the Mac; Tony
 
 **Status:** Built 2026-10-28 and sent as OpenKey-2.0.4-autoswitch. Tony is testing.
 
-**User story.** As someone who types Vietnamese and English all day, I want Vikey to notice when I'm typing in the wrong mode and switch for me, so I rarely press the switch hotkey.
+**User story.** As someone who types Vietnamese and English all day, I want LightKey to notice when I'm typing in the wrong mode and switch for me, so I rarely press the switch hotkey.
 
 ### Tony's rules (2026-10-28)
 
@@ -1298,7 +1298,7 @@ Word recording can be turned off in the log window. Nothing leaves the Mac; Tony
 
 **Status:** Shipped, commit d755b50. Tony is testing on his MacBook for a few weeks from 2026-10-27.
 
-**User story.** As a daily user, I want Vikey to keep working without quitting and reopening it.
+**User story.** As a daily user, I want LightKey to keep working without quitting and reopening it.
 
 **Cause.** macOS disables the event tap when it times out or on user input (a slow Mac, secure input), and the app never turned it back on.
 

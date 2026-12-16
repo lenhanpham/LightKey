@@ -1,4 +1,4 @@
-package app.vikey.ime
+package app.lightkey.ime
 
 import android.content.Intent
 import android.content.res.Configuration
@@ -16,8 +16,8 @@ import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InputMethodManager
 import android.widget.FrameLayout
-import app.vikey.BuildConfig
-import app.vikey.R
+import app.lightkey.BuildConfig
+import app.lightkey.R
 import java.text.BreakIterator
 import kotlin.math.abs
 import kotlin.math.ln
@@ -25,10 +25,10 @@ import kotlin.math.max
 import kotlin.math.min
 
 /**
- * The Vikey keyboard: keys go through the same engine and driver as the Mac app (Engine/Driver),
+ * The LightKey keyboard: keys go through the same engine and driver as the Mac app (Engine/Driver),
  * and its edits are applied to the text field. Port of iOS/Keyboard/KeyboardViewController.swift.
  */
-class VikeyIME : InputMethodService(), KeyboardView.Listener, EmojiKeyboardView.Listener {
+class LightKeyIME : InputMethodService(), KeyboardView.Listener, EmojiKeyboardView.Listener {
     private lateinit var driver: Driver
     private lateinit var root: FrameLayout
     private lateinit var keyboard: KeyboardView
@@ -73,7 +73,7 @@ class VikeyIME : InputMethodService(), KeyboardView.Listener, EmojiKeyboardView.
         super.onCreate()
         driver = Driver()
         KBLog.init(this)
-        if (BuildConfig.DEBUG) registerReceiver(debugReceiver, android.content.IntentFilter("app.vikey.DEBUG"), RECEIVER_EXPORTED)
+        if (BuildConfig.DEBUG) registerReceiver(debugReceiver, android.content.IntentFilter("app.lightkey.DEBUG"), RECEIVER_EXPORTED)
         driver.language = Settings.prefs(this).getInt(Settings.LANGUAGE, 1)
         nudges = Nudges(NudgePrefs(Settings.prefs(this)))
         // the suggestion models: only remembered here; nothing is read until the keyboard is up (SuggestLM.warmUp, D64)
@@ -106,7 +106,7 @@ class VikeyIME : InputMethodService(), KeyboardView.Listener, EmojiKeyboardView.
     }
 
     /** Debug builds only: the live test (Android/Tests/livetest.py) sets the language quietly and toggles settings.
-     *  adb shell am broadcast -a app.vikey.DEBUG -p app.vikey --ei lang 1 --ez autocap false */
+     *  adb shell am broadcast -a app.lightkey.DEBUG -p app.lightkey --ei lang 1 --ez autocap false */
     private val debugReceiver = object : android.content.BroadcastReceiver() {
         override fun onReceive(c: android.content.Context, i: android.content.Intent) {
             if (i.hasExtra("lang")) { driver.language = i.getIntExtra("lang", 1); driver.resetContext(); clearWord(); if (::keyboard.isInitialized) refresh() }
@@ -131,17 +131,17 @@ class VikeyIME : InputMethodService(), KeyboardView.Listener, EmojiKeyboardView.
                 val letters = texts.map { t -> ms { SuggestLM.shared.nextLetters("th", t) } }
                 val vi = listOf("cảm ơn ", "hôm nay ", "mình đi ").map { t -> ms { SuggestLM.vietnamese.nextWords(t, 3) } }
                 val keys = listOf("mùa ", "kỳ ", "hôm ").map { t -> ms { SuggestLM.vietnamese.nextKeys("th", t, VI_TONE_NOW) } }
-                android.util.Log.i("VikeyTest", "bench native=${SuggestNN.nativeLoaded} nextWordsEN=$next completions=$comp nextLetters=$letters nextWordsVI=$vi nextKeys=$keys")
+                android.util.Log.i("LightKeyTest", "bench native=${SuggestNN.nativeLoaded} nextWordsEN=$next completions=$comp nextLetters=$letters nextWordsVI=$vi nextKeys=$keys")
                 // the native loops against the Kotlin ones (the JVM tests' path), on the shipped models
                 for ((lm, ctx) in listOf(SuggestLM.shared to "Thank you so much for ", SuggestLM.shared to "Can we meet ", SuggestLM.vietnamese to "cảm ơn ", SuggestLM.vietnamese to "hôm nay mình ")) {
                     val nn = lm.nn ?: continue
                     val a = nn.next(ctx)?.copyOf() ?: continue; val b = nn.nextUsingKotlin(ctx) ?: continue
                     var diff = 0f; for (j in a.indices) diff = maxOf(diff, kotlin.math.abs(a[j] - b[j]))
                     fun top(p: FloatArray) = p.indices.sortedByDescending { p[it] }.take(3)
-                    android.util.Log.i("VikeyTest", "nn native-vs-kotlin \"$ctx\" maxdiff=$diff sameTop3=${top(a) == top(b)}")
+                    android.util.Log.i("LightKeyTest", "nn native-vs-kotlin \"$ctx\" maxdiff=$diff sameTop3=${top(a) == top(b)}")
                 }
             }
-            if (i.getBooleanExtra("report", false)) android.util.Log.i("VikeyTest", "strip=${if (::keyboard.isInitialized) keyboard.suggestions.joinToString("|") { (if (it.highlighted) "*" else "") + it.text } else ""} ready=${SuggestLM.readyEN},${SuggestLM.readyVI} lang=${driver.language}")
+            if (i.getBooleanExtra("report", false)) android.util.Log.i("LightKeyTest", "strip=${if (::keyboard.isInitialized) keyboard.suggestions.joinToString("|") { (if (it.highlighted) "*" else "") + it.text } else ""} ready=${SuggestLM.readyEN},${SuggestLM.readyVI} lang=${driver.language}")
         }
     }
 
@@ -915,7 +915,7 @@ class VikeyIME : InputMethodService(), KeyboardView.Listener, EmojiKeyboardView.
     // MARK: nudges
 
     /** The nudge due, if any, a moment from now, on an empty strip while no word is being typed. The review invite only
-     *  when Vikey came from Google Play (a review there needs the Play install). */
+     *  when LightKey came from Google Play (a review there needs the Play install). */
     private fun nudgeSoon(after: Double = 0.8) {
         handler.postDelayed({
             if (!::keyboard.isInitialized || !shown || keyboard.suggestions.isNotEmpty() || wordPrefix.isNotEmpty() || keyboard.nudgeShown) return@postDelayed
@@ -940,7 +940,7 @@ class VikeyIME : InputMethodService(), KeyboardView.Listener, EmojiKeyboardView.
         return true
     }
 
-    /** A nudge's button: the Play listing to rate Vikey (the iOS app opens the App Store's review page). */
+    /** A nudge's button: the Play listing to rate LightKey (the iOS app opens the App Store's review page). */
     private fun openNudge() {
         val i = Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$packageName")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         try { startActivity(i) } catch (_: Exception) {

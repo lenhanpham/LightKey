@@ -1,2 +1,2 @@
--keep class app.vikey.ime.VikeyDriver { *; }
+-keep class app.lightkey.ime.LightKeyDriver { *; }
 -keepclasseswithmembernames class * { native <methods>; }

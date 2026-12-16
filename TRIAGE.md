@@ -1,6 +1,6 @@
 # Triage
 
-How pull requests and issues on Vikey are labelled, checked and closed. The board is public: every comment is
+How pull requests and issues on LightKey are labelled, checked and closed. The board is public: every comment is
 written for the person who opened the PR or issue.
 
 ## Labels
@@ -38,10 +38,10 @@ No reproduction label is added when no attempt was made, for example when it nee
 
 1. Read the issue and its comments. Check whether a merged PR or a release already fixed it.
 2. Close it, with a short comment, when it is already fixed (say which version), a duplicate (link the original),
-   spam, or not about Vikey.
+   spam, or not about LightKey.
 3. Otherwise add the `area:` labels and `correctness` or `taste`.
 4. Try to reproduce bugs with low to medium effort, on the **released** build of the app: the Windows and Linux
-   builds from vikey.app in a virtual machine, the Mac app, the iOS simulator or the Android emulator. Reading the
+   builds from lightkey.app in a virtual machine, the Mac app, the iOS simulator or the Android emulator. Reading the
    current code to confirm a reported cause also counts. Add `reproducible` or `not-reproducible` only after an
    actual attempt; without one, leave the reproduction label off.
 5. When something is missing (version, steps, which app), ask the reporter in a comment, in the language they wrote in.

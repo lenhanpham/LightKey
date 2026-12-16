@@ -1,7 +1,7 @@
 import Accelerate
 import Foundation
 
-/// The next-word network (Tools/suggest/pack_nn.py, trained by vikey-data lm_en/train_nn.py): an LSTM over the words
+/// The next-word network (Tools/suggest/pack_nn.py, trained by lightkey-data lm_en/train_nn.py): an LSTM over the words
 /// before the cursor. SuggestLM blends its guess with the word counts, which see only two words back. The weights
 /// are float32 in a memory-mapped file that vDSP reads in place (clean pages, not the keyboard's footprint). The state
 /// is kept between calls, so a new word costs one LSTM step and one pass over the output layer.
@@ -75,7 +75,7 @@ final class SuggestNN {
         lastToken = t
     }
 
-    /// The tokens of `text` as the network was trained on them (vikey-data lm_en/dump_tokens.py): words, 1 after
+    /// The tokens of `text` as the network was trained on them (lightkey-data lm_en/dump_tokens.py): words, 1 after
     /// . ! ? or a new line, 2 after , ; :, 3 for anything else that breaks a run of words; repeats of 1 and 3 merged,
     /// a quote or bracket opening a sentence skipped. `last` is the token before the text.
     private func tokens(_ text: Substring, after last: Int) -> [Int] {

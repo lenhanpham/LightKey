@@ -269,16 +269,16 @@ h1 span{white-space:nowrap}
 .demo .keys{display:block;font-size:14px;height:38px;line-height:22px;background:#f1f3f7;padding:8px 12px;border-radius:8px;white-space:pre;overflow:hidden}
 .demo .txt{height:34px;line-height:34px;white-space:pre;overflow:hidden}
 .demo .plain .txt{font-size:18px;color:#8a92a0}
-.demo .vikey .txt{font-size:23px;font-weight:700;color:var(--ink)}
+.demo .lightkey .txt{font-size:23px;font-weight:700;color:var(--ink)}
 .demo mark{background:none;color:inherit;border-radius:4px;padding:0 2px;margin:0 -2px}
 .demo mark.bad{color:#d14343;text-decoration:underline wavy #d14343;text-decoration-thickness:1.5px;text-underline-offset:4px}
 .demo mark.good{background:#e9e8ff;color:var(--blue)}
 .caret{display:inline-block;width:2px;height:1.05em;background:var(--blue);vertical-align:-.15em;margin-left:1px;animation:blink 1s steps(1) infinite}
 @keyframes blink{50%{opacity:0}}
 @media(max-width:1100px) and (min-width:901px){.stage .pop{width:360px}.stage{height:560px}}
-@media(max-width:900px){.stage{height:auto;display:flex;flex-direction:column-reverse;gap:24px}.stage .pop,.stage .demo{position:static;width:100%;transform:none}.stage .pop{width:min(320px,82%);margin:0 auto}.demo .vikey .txt{font-size:19px}.demo .plain .txt{font-size:15px}.demo .keys{font-size:12px}}
+@media(max-width:900px){.stage{height:auto;display:flex;flex-direction:column-reverse;gap:24px}.stage .pop,.stage .demo{position:static;width:100%;transform:none}.stage .pop{width:min(320px,82%);margin:0 auto}.demo .lightkey .txt{font-size:19px}.demo .plain .txt{font-size:15px}.demo .keys{font-size:12px}}
 .one .lead{max-width:none;text-wrap:balance}
-/* the download button stays visible on phones: it leads to /download, which explains Vikey is for Mac */
+/* the download button stays visible on phones: it leads to /download, which explains LightKey is for Mac */
 @media(max-width:900px){.btn.dl-mac{display:inline-flex!important}}
 /* footer credit line: links inline, not stacked */
 .foot .col p a{display:inline;margin:0;color:var(--muted);text-decoration:underline}
@@ -368,7 +368,7 @@ h1 span{white-space:nowrap}
 .fbform .hp{position:absolute;left:-9999px;width:1px;height:1px;opacity:0}
 .fbform .meta{margin-top:8px}
 .fbdone{text-align:center;padding:40px 0}.fbdone .tick{width:64px;height:64px;margin:0 auto 12px;border-radius:50%;background:#e8f7ef;color:#1f9d57;font-size:32px;font-weight:800;display:flex;align-items:center;justify-content:center}
-/* features page (Vikey): built visuals */
+/* features page (LightKey): built visuals */
 .vkf .fdemo{width:min(520px,100%)}.vkf .fdemo .demo-body p{margin:0;font-size:19px;line-height:1.5;padding:4px 0}.vkf .fdemo .demo-body{gap:6px}
 .vkf .fdemo .en{color:var(--blue);background:var(--chip);border-radius:6px;padding:1px 6px}
 .ptiles{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:14px;width:min(560px,100%)}

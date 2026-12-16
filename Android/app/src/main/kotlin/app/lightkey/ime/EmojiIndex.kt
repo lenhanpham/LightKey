@@ -1,4 +1,4 @@
-package app.vikey.ime
+package app.lightkey.ime
 
 import android.content.Context
 import android.graphics.Paint
@@ -94,7 +94,7 @@ class EmojiIndex private constructor(val all: List<Emoji>) {
     }
 }
 
-/** Where Frequently Used is kept: the keyboard's own SharedPreferences ("vikey"); a map in tests. */
+/** Where Frequently Used is kept: the keyboard's own SharedPreferences ("lightkey"); a map in tests. */
 interface UsageStore {
     fun get(key: String): String?
     fun put(key: String, value: String)

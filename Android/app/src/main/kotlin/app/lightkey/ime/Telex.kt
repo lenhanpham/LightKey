@@ -1,4 +1,4 @@
-package app.vikey.ime
+package app.lightkey.ime
 
 /** A small Telex reader for search text ("nguwaj" → "ngựa"); port of App/Model/EmojiSearch.swift Telex. */
 object Telex {

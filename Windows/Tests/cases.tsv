@@ -71,11 +71,11 @@ enter_no_lookback_D62	vi	booj source vaay\n	bộ source vaay\n
 twice_vi_D69	vi	his his 	hí hí 
 twice_sentence_D69	vi	em his his nhes 	em hí hí nhé 
 twice_english_D69	vi	yes yes 	yes yes 
-excluded_app_keys_as_typed	vi	{set:ExcludedApps=vikey_livetest.exe}tieengs vieetj 	tieengs vieetj 
-excluded_app_no_auto_switch	en	{set:ExcludedApps=vikey_livetest.exe}truowfng 	truowfng 
-excluded_app_hotkey_works	vi	{set:ExcludedApps=vikey_livetest.exe}tieengs {alt+z}{set:ExcludedApps=}tieengs 	tieengs tieengs 
+excluded_app_keys_as_typed	vi	{set:ExcludedApps=lightkey_livetest.exe}tieengs vieetj 	tieengs vieetj 
+excluded_app_no_auto_switch	en	{set:ExcludedApps=lightkey_livetest.exe}truowfng 	truowfng 
+excluded_app_hotkey_works	vi	{set:ExcludedApps=lightkey_livetest.exe}tieengs {alt+z}{set:ExcludedApps=}tieengs 	tieengs tieengs 
 excluded_list_without_app	vi	{set:ExcludedApps=mstsc.exe|anydesk.exe}tieengs 	tiếng 
-auto_switch_off_for_app	en	{set:AutoSwitchPerApp=vikey_livetest.exe:0}truowfng 	truowfng 
-auto_switch_on_for_app	en	{set:AutoSwitchByTyping=0}{set:AutoSwitchPerApp=vikey_livetest.exe:1}truowfng 	trường 
+auto_switch_off_for_app	en	{set:AutoSwitchPerApp=lightkey_livetest.exe:0}truowfng 	truowfng 
+auto_switch_on_for_app	en	{set:AutoSwitchByTyping=0}{set:AutoSwitchPerApp=lightkey_livetest.exe:1}truowfng 	trường 
 auto_switch_off_everywhere	en	{set:AutoSwitchByTyping=0}truowfng 	truowfng 
 auto_switch_other_app_off	en	{set:AutoSwitchPerApp=notepad.exe:0}truowfng 	trường 

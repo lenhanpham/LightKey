@@ -1,6 +1,6 @@
 import UIKit
 
-/// The iPhone Duo's system keyboard, measured (Tony, 2026-12-15: "make Vikey's keys 99% like the iOS keyboard").
+/// The iPhone Duo's system keyboard, measured (Tony, 2026-12-15: "make LightKey's keys 99% like the iOS keyboard").
 ///
 /// Widths and positions: Apple's keyboard on the Duo simulator (iOS 27.2), which matched Tony's Duo to the pixel in
 /// the two postures he sent. Heights: Tony's Duo where we have it (open upright, open sideways); its keys are ~8.6%

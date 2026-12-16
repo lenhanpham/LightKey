@@ -1,4 +1,4 @@
-package app.vikey.ime
+package app.lightkey.ime
 
 import android.content.Context
 import android.graphics.Canvas
@@ -11,7 +11,7 @@ import android.os.Build
 import android.os.SystemClock
 import android.view.View
 import androidx.core.content.ContextCompat
-import app.vikey.R
+import app.lightkey.R
 import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.min
@@ -20,7 +20,7 @@ import kotlin.math.sqrt
 
 /**
  * A nudge in the empty suggestion strip: a few words, then an action button, and an ✕. Port of iOS/Keyboard/Nudge.swift
- * (Tony, 2026-11-07): "Thích Vikey? [★ Gửi đánh giá]" invites a review (the bug report's "Gặp lỗi?" went, 2026-12-13). It opens
+ * (Tony, 2026-11-07): "Thích LightKey? [★ Gửi đánh giá]" invites a review (the bug report's "Gặp lỗi?" went, 2026-12-13). It opens
  * like the corner mark: the capsule springs out, the button's symbol pops in with a turn, the words rise one after
  * another; ✕ folds it back. Drawn on the keyboard's canvas; KeyboardView routes the strip's touches to it.
  */
@@ -55,7 +55,7 @@ class NudgeView(private val view: View, private val ctx: Context, private val d:
         /** Debug builds: the copy in English or Vietnamese whatever the phone's language (narrow-screen checks). */
         var englishForTests: Boolean? = null
         fun copy(k: Nudges.Kind, english: Boolean): Pair<String, String> = when (k) {
-            Nudges.Kind.REVIEW -> if (english) "Like Vikey?" to "Rate it" else "Thích Vikey?" to "Gửi đánh giá"
+            Nudges.Kind.REVIEW -> if (english) "Like LightKey?" to "Rate it" else "Thích LightKey?" to "Gửi đánh giá"
         }
     }
     private val english get() = englishForTests ?: (android.content.res.Resources.getSystem().configuration.locales[0].language != "vi")

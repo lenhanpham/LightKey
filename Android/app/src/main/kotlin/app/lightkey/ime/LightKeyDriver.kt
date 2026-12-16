@@ -1,4 +1,4 @@
-package app.vikey.ime
+package app.lightkey.ime
 
 /** An edit the engine wants applied before the cursor (Engine/Driver.h VKEdit). */
 class Edit(val deleteCount: Int, val text: String, val languageChanged: Boolean)
@@ -14,9 +14,9 @@ class Candidate(val letters: String, val text: String, val vietnamese: Boolean, 
     }
 }
 
-/** JNI face of Engine/Driver + TouchModel (Android/app/src/main/cpp/vikey_jni.cpp). */
-object VikeyDriver {
-    init { System.loadLibrary("vikey") }
+/** JNI face of Engine/Driver + TouchModel (Android/app/src/main/cpp/lightkey_jni.cpp). */
+object LightKeyDriver {
+    init { System.loadLibrary("lightkey") }
     @JvmStatic external fun create(): Long
     @JvmStatic external fun destroy(h: Long)
     @JvmStatic external fun language(h: Long): Int
@@ -44,7 +44,7 @@ class KeyRects(val letters: ByteArray, val rects: FloatArray) {
 
 /** Mirrors iOS/Shared/VKDriver: one engine per keyboard. */
 class Driver {
-    private val h = VikeyDriver.create()
+    private val h = LightKeyDriver.create()
     var autoSwitch = true
     var pauseAfterManual = 5.0
     var modernOrthography = true
@@ -52,38 +52,38 @@ class Driver {
     var spelling = true
     var restoreIfInvalid = true
     var language: Int
-        get() = VikeyDriver.language(h)
-        set(v) = VikeyDriver.setLanguage(h, v)
+        get() = LightKeyDriver.language(h)
+        set(v) = LightKeyDriver.setLanguage(h, v)
 
-    fun applySettings() { VikeyDriver.configure(h, autoSwitch, pauseAfterManual, spelling, restoreIfInvalid, modernOrthography); VikeyDriver.setTelexStyle(telexStyle) }
+    fun applySettings() { LightKeyDriver.configure(h, autoSwitch, pauseAfterManual, spelling, restoreIfInvalid, modernOrthography); LightKeyDriver.setTelexStyle(telexStyle) }
     private fun edit(s: String) = Edit(s[0].code, s.substring(2), s[1].code == 1)
     /** One character typed: letters, digits, punctuation, " " or "\n". Anything the engine doesn't know passes through. */
     fun typeCharacter(s: String, now: Double): Edit {
         if (s.length != 1) { resetContext(); return Edit(0, s, false) }
-        return edit(VikeyDriver.typeChar(h, s[0], now))
+        return edit(LightKeyDriver.typeChar(h, s[0], now))
     }
-    fun backspace(now: Double) = edit(VikeyDriver.backspace(h, now))
-    fun manualSwitch(now: Double) = VikeyDriver.manualSwitch(h, now)
-    fun resetContext() = VikeyDriver.resetContext(h)
-    fun close() = VikeyDriver.destroy(h)
+    fun backspace(now: Double) = edit(LightKeyDriver.backspace(h, now))
+    fun manualSwitch(now: Double) = LightKeyDriver.manualSwitch(h, now)
+    fun resetContext() = LightKeyDriver.resetContext(h)
+    fun close() = LightKeyDriver.destroy(h)
 
     companion object {
         fun pickLetter(x: Float, y: Float, prefix: String, vietnamese: Boolean, keys: KeyRects): Char? {
-            val b = VikeyDriver.pickLetter(x, y, prefix, if (vietnamese) 1 else 0, keys.letters, keys.rects)
+            val b = LightKeyDriver.pickLetter(x, y, prefix, if (vietnamese) 1 else 0, keys.letters, keys.rects)
             return if (b.toInt() == 0) null else b.toInt().toChar()
         }
         fun candidates(typed: String, xs: FloatArray?, ys: FloatArray?, vietnamese: Boolean, keys: KeyRects, max: Int = 6) =
-            VikeyDriver.candidates(typed, xs, ys, if (vietnamese) 1 else 0, keys.letters, keys.rects, max).map(Candidate::unpack)
-        fun shouldCorrect(typed: String, c: List<Candidate>) = VikeyDriver.shouldCorrect(typed, c.map { it.packed() }.toTypedArray())
-        fun completions(prefix: String, vietnamese: Boolean, max: Int = 6) = VikeyDriver.completions(prefix, if (vietnamese) 1 else 0, max).map(Candidate::unpack)
-        fun wordScore(vietnamese: Boolean, letters: String) = VikeyDriver.wordScore(if (vietnamese) 1 else 0, letters)
+            LightKeyDriver.candidates(typed, xs, ys, if (vietnamese) 1 else 0, keys.letters, keys.rects, max).map(Candidate::unpack)
+        fun shouldCorrect(typed: String, c: List<Candidate>) = LightKeyDriver.shouldCorrect(typed, c.map { it.packed() }.toTypedArray())
+        fun completions(prefix: String, vietnamese: Boolean, max: Int = 6) = LightKeyDriver.completions(prefix, if (vietnamese) 1 else 0, max).map(Candidate::unpack)
+        fun wordScore(vietnamese: Boolean, letters: String) = LightKeyDriver.wordScore(if (vietnamese) 1 else 0, letters)
         /** Whether the keys make a word in that language's dictionary ("im" is Vietnamese, "thats" → "thát" is not). */
         fun isWord(vietnamese: Boolean, letters: String) = wordScore(vietnamese, letters) > -1000
         /** Typed letters that are never replaced: a Vietnamese spelling, chat shorthand, a name people type. */
-        fun keepTyped(typed: String) = VikeyDriver.keepTyped(typed)
+        fun keepTyped(typed: String) = LightKeyDriver.keepTyped(typed)
         /** The shorthand and names alone, without Vietnamese spellings (English mode: "mu" there is a slip for "my"). */
-        fun keepWord(typed: String) = VikeyDriver.keepWord(typed)
+        fun keepWord(typed: String) = LightKeyDriver.keepWord(typed)
         /** A valid Vietnamese syllable when typed in Telex ("im", "thanhj"). */
-        fun isVietnameseSpelling(letters: String) = VikeyDriver.isVietnameseSpelling(letters)
+        fun isVietnameseSpelling(letters: String) = LightKeyDriver.isVietnameseSpelling(letters)
     }
 }

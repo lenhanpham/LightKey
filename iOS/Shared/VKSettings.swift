@@ -2,7 +2,7 @@ import Foundation
 
 /// Settings the host app writes and the keyboard reads (shared app group; the keyboard only reads).
 enum VKSettings {
-    static let group = "group.com.devuap.vikey"
+    static let group = "group.com.devuap.lightkey"
     /// Reads of the shared defaults; the performance tests check typing never reads them.
     static var reads = 0
     static var defaults: UserDefaults { reads += 1; return UserDefaults(suiteName: group) ?? .standard }

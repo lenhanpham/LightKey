@@ -8,7 +8,7 @@ final class KeyboardDictation {
         case hidden
         case needsFullAccess
         case waiting                         // asked the app, waiting for an answer
-        case opening                         // opened the Vikey app
+        case opening                         // opened the LightKey app
         case live(text: String, level: Float, connecting: Bool)
         case finishing(String)
         case failed(String, openApp: Bool)
@@ -21,7 +21,7 @@ final class KeyboardDictation {
     static let keepDone: TimeInterval = 120
     /// The app answered but hasn't started: give up after this.
     static let startTimeout: TimeInterval = 6
-    /// Still on "Opening Vikey…" this long: the app didn't open.
+    /// Still on "Opening LightKey…" this long: the app didn't open.
     static let openTimeout: TimeInterval = 30
 
     var onShow: ((Show) -> Void)?
@@ -85,7 +85,7 @@ final class KeyboardDictation {
         }
     }
 
-    /// The failed panel's Open Vikey (no key, no microphone): the app opens on what to fix.
+    /// The failed panel's Open LightKey (no key, no microphone): the app opens on what to fix.
     func openAppNow() {
         close()
         request()
@@ -191,11 +191,11 @@ final class KeyboardDictation {
         let quiet = now().timeIntervalSince(lastUpdate)
         switch show {
         case .live where quiet > 4, .finishing where quiet > 12, .waiting where quiet > Self.startTimeout:
-            show = .failed(String(localized: "Mất kết nối với ứng dụng Vikey. Chạm micro để thử lại."), openApp: false)
+            show = .failed(String(localized: "Mất kết nối với ứng dụng LightKey. Chạm micro để thử lại."), openApp: false)
             if requested { post(Dictation.cancel) }   // in case the app starts after all
             session = 0; requested = false; timer?.invalidate(); timer = nil
         case .opening where quiet > Self.openTimeout:   // no cancel: if the app is listening after all, it's the user's
-            show = .failed(String(localized: "Không mở được ứng dụng Vikey. Chạm micro để thử lại."), openApp: false)
+            show = .failed(String(localized: "Không mở được ứng dụng LightKey. Chạm micro để thử lại."), openApp: false)
             requested = false; timer?.invalidate(); timer = nil
         default: break
         }
@@ -274,13 +274,13 @@ final class DictationPanel: UIView {
         case .hidden: break
         case .needsFullAccess:
             heading = String(localized: "Cần Truy cập đầy đủ")
-            body = String(localized: "Để nói thay vì gõ, bật Cho phép Truy cập đầy đủ: Cài đặt › Vikey › Bàn phím. Bàn phím không bao giờ gửi chữ bạn gõ ra khỏi máy.")
+            body = String(localized: "Để nói thay vì gõ, bật Cho phép Truy cập đầy đủ: Cài đặt › LightKey › Bàn phím. Bàn phím không bao giờ gửi chữ bạn gõ ra khỏi máy.")
             doneTitle = String(localized: "Đóng")
         case .waiting:
             heading = String(localized: "Đang bật micro…"); body = String(localized: "Hãy nói…"); placeholder = true; doneOn = false
         case .opening:
-            heading = String(localized: "Đang mở Vikey…")
-            body = String(localized: "Vikey mở ra để bật micro. Chạm ◀ ở góc trên bên trái để quay lại đây và nói.")
+            heading = String(localized: "Đang mở LightKey…")
+            body = String(localized: "LightKey mở ra để bật micro. Chạm ◀ ở góc trên bên trái để quay lại đây và nói.")
             doneOn = false
         case .live(let t, let level, let connecting):
             heading = connecting ? String(localized: "Đang kết nối…") : String(localized: "Đang nghe")
@@ -294,7 +294,7 @@ final class DictationPanel: UIView {
         case .failed(let m, let open):
             heading = String(localized: "Chưa nghe được"); body = m
             openApp = open
-            doneTitle = open ? String(localized: "Mở Vikey") : String(localized: "Đóng")
+            doneTitle = open ? String(localized: "Mở LightKey") : String(localized: "Đóng")
         }
         title.text = "🎙 " + heading.uppercased()
         text.text = body

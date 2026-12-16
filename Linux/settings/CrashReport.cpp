@@ -1,10 +1,10 @@
-// vikey-settings --crash-report [--dialog]: started by the engine after it crashed (Linux/ibus/Crash.cpp wrote the
+// lightkey-settings --crash-report [--dialog]: started by the engine after it crashed (Linux/ibus/Crash.cpp wrote the
 // report, IBus started the engine again). Like the Mac's CrashReporter.swift: one question for the newest report from
 // the last 3 days, every pending report marked handled either way; "always" (CrashReportsAuto) sends without asking.
 // The question is a desktop notification (the engine has no window; notify-send is already used for the update
 // notice), with an Adwaita dialog when there is no notification server with actions, or with --dialog.
-// The report has no typed text: signal, fault address, backtrace (module+offset), Vikey version; the home folder
-// is reduced to "~". Sent with curl (already a package dependency) to vikey.app/api/crash.
+// The report has no typed text: signal, fault address, backtrace (module+offset), LightKey version; the home folder
+// is reduced to "~". Sent with curl (already a package dependency) to lightkey.app/api/crash.
 #include "Common.h"
 #include "../ibus/Crash.h"
 #include <cstring>
@@ -13,10 +13,10 @@
 #include <sstream>
 #include <sys/utsname.h>
 #include <glib/gstdio.h>
-using namespace vikey;
+using namespace lightkey;
 
-static const char* kTitle = "Vikey vừa bị thoát đột ngột";
-static const char* kBody = "Gửi báo cáo lỗi để Vikey sửa lỗi này? Báo cáo chỉ có thông tin kỹ thuật: vị trí lỗi trong mã, phiên bản Vikey và Linux. Không có chữ bạn đã gõ.";
+static const char* kTitle = "LightKey vừa bị thoát đột ngột";
+static const char* kBody = "Gửi báo cáo lỗi để LightKey sửa lỗi này? Báo cáo chỉ có thông tin kỹ thuật: vị trí lỗi trong mã, phiên bản LightKey và Linux. Không có chữ bạn đã gõ.";
 
 static std::string osDescription() {   // "Ubuntu 24.04.1 LTS, Linux 6.8.0-45-generic aarch64"
     std::string name = "Linux";
@@ -34,11 +34,11 @@ static std::string sendReport(const std::string& path) {
     std::ifstream f(path, std::ios::binary); if (!f) return "";
     std::stringstream ss; ss << f.rdbuf(); std::string text = ss.str().substr(0, 1900000);
     std::string home = g_get_home_dir(); if (home.size() > 1) for (size_t p = 0; (p = text.find(home, p)) != std::string::npos; ) { text.replace(p, home.size(), "~"); p += 1; }
-    gchar* tmpDir = g_dir_make_tmp("vikey-crash-XXXXXX", nullptr); if (!tmpDir) return "";
+    gchar* tmpDir = g_dir_make_tmp("lightkey-crash-XXXXXX", nullptr); if (!tmpDir) return "";
     std::string name = path.substr(path.rfind('/') + 1), tmp = std::string(tmpDir) + "/" + name;
     { std::ofstream o(tmp, std::ios::binary); o << text; }
-    const char* url = getenv("VIKEY_CRASH_URL"); if (!url || !*url) url = "https://vikey.app/api/crash";   // override for tests
-    std::string fPlatform = "platform=linux", fVersion = std::string("version=") + VIKEY_VERSION, fOs = "os=" + osDescription();
+    const char* url = getenv("LIGHTKEY_CRASH_URL"); if (!url || !*url) url = "https://lightkey.app/api/crash";   // override for tests
+    std::string fPlatform = "platform=linux", fVersion = std::string("version=") + LIGHTKEY_VERSION, fOs = "os=" + osDescription();
     std::string fReport = "report=@" + tmp + ";filename=" + name + ";type=text/plain";
     gchar* argv[] = {(gchar*)"curl", (gchar*)"-sS", (gchar*)"--max-time", (gchar*)"30",
         (gchar*)"--form-string", (gchar*)fPlatform.c_str(), (gchar*)"--form-string", (gchar*)fVersion.c_str(), (gchar*)"--form-string", (gchar*)fOs.c_str(),
@@ -49,7 +49,7 @@ static std::string sendReport(const std::string& path) {
     g_unlink(tmp.c_str()); g_rmdir(tmpDir); g_free(tmpDir);
     bool ok = resp.find("\"ok\":true") != std::string::npos;
     logLine((ok ? "sent " : "failed ") + name + " " + resp);
-    g_printerr("Vikey crash report %s: %s\n", ok ? "sent" : "not sent", resp.c_str());
+    g_printerr("LightKey crash report %s: %s\n", ok ? "sent" : "not sent", resp.c_str());
     return ok ? resp : "";
 }
 
@@ -76,7 +76,7 @@ static void askWithDialog(GtkApplication* app) {
 }
 /// The notification: blocks until the user picks an action or closes it. False when it couldn't be shown.
 static bool askWithNotification() {
-    gchar* argv[] = {(gchar*)"notify-send", (gchar*)"-a", (gchar*)"Vikey", (gchar*)"-i", (gchar*)"vikey", (gchar*)"-u", (gchar*)"normal",
+    gchar* argv[] = {(gchar*)"notify-send", (gchar*)"-a", (gchar*)"LightKey", (gchar*)"-i", (gchar*)"lightkey", (gchar*)"-u", (gchar*)"normal",
         (gchar*)"-A", (gchar*)"send=Gửi báo cáo", (gchar*)"-A", (gchar*)"always=Luôn gửi, không hỏi lại", (gchar*)"-A", (gchar*)"no=Không gửi",
         (gchar*)kTitle, (gchar*)kBody, nullptr};
     gchar* out = nullptr; gint status = 0;

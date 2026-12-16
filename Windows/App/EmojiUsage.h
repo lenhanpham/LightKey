@@ -13,7 +13,7 @@
 #include <string>
 #include <vector>
 
-namespace vikey { namespace emoji_usage {
+namespace lightkey { namespace emoji_usage {
 
 static const int kListSize = 30;
 

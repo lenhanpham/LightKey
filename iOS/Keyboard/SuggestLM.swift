@@ -70,7 +70,7 @@ final class SuggestLM {
     /// doesn't touch them until then: reading ~70 MB while it opened made it slow to come up, and iOS sometimes gave
     /// up and showed its own keyboard instead (Tony, builds 57-59). Main thread only.
     private(set) static var readyEN = false, readyVI = false
-    private static let warmQueue = DispatchQueue(label: "vikey.suggest.warm", qos: .utility)
+    private static let warmQueue = DispatchQueue(label: "lightkey.suggest.warm", qos: .utility)
     private static var warming = false
     private static var generation = 0          // a pass started before the keyboard last went away counts for nothing
     private static var waiting: [() -> Void] = []   // told each time a language becomes ready

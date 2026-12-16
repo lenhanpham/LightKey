@@ -7,7 +7,7 @@
   const guess = /iPhone|iPad/.test(ua) ? "ios" : /Android/.test(ua) ? "android" : /Windows/.test(ua) ? "windows" : /Mac OS X/.test(ua) ? "macos" : /Linux|X11/.test(ua) ? "linux" : "web";
   const platform = q.get("platform") || guess, version = q.get("v") || "";
   const NAME = { macos: "macOS", windows: "Windows", linux: "Linux", ios: "iOS", android: "Android", web: "Web" };
-  f.querySelector(".meta").textContent = (en ? "Sent with: " : "Gửi kèm: ") + "Vikey " + (version ? version + " " : "") + (en ? "for " : "cho ") + (NAME[platform] || platform);
+  f.querySelector(".meta").textContent = (en ? "Sent with: " : "Gửi kèm: ") + "LightKey " + (version ? version + " " : "") + (en ? "for " : "cho ") + (NAME[platform] || platform);
   const err = f.querySelector(".err"), btn = f.querySelector("[type=submit]");
   // attachments: picked or dropped files, listed with a remove button; checked here and again by the server
   const MAX_FILES = 5, MAX_FILE = 25 * 1024 * 1024, OK = /\.(png|jpe?g|gif|webp|heic|heif|mp4|mov|m4v|webm|txt|log|ips|crash|json|zip|pdf)$/i;

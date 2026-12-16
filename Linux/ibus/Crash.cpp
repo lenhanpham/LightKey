@@ -14,9 +14,9 @@
 #include <dirent.h>
 #include <sys/stat.h>
 #include <execinfo.h>
-namespace vikey { namespace crash {
+namespace lightkey { namespace crash {
 static std::string env(const char* n, const std::string& d) { const char* e = getenv(n); return e && *e ? e : d; }
-std::string dir() { return env("XDG_STATE_HOME", env("HOME", "/tmp") + "/.local/state") + "/vikey/crashes"; }
+std::string dir() { return env("XDG_STATE_HOME", env("HOME", "/tmp") + "/.local/state") + "/lightkey/crashes"; }
 
 static int _dirfd = -1;
 static char _header[256]; static size_t _headerLen = 0;
@@ -49,7 +49,7 @@ static void onSignal(int sig, siginfo_t* info, void*) {
     int fd = -1;
     if (_dirfd >= 0) {
         int y; unsigned mo, d, h, mi, se; civil((long)time(nullptr) + _gmtoff, y, mo, d, h, mi, se);
-        Buf name; name.s("vikey-"); name.dec((unsigned long)y, 4); name.dec(mo, 2); name.dec(d, 2); name.s("-"); name.dec(h, 2); name.dec(mi, 2); name.dec(se, 2); name.s(".txt");
+        Buf name; name.s("lightkey-"); name.dec((unsigned long)y, 4); name.dec(mo, 2); name.dec(d, 2); name.s("-"); name.dec(h, 2); name.dec(mi, 2); name.dec(se, 2); name.s(".txt");
         if (name.n < sizeof name.b) { name.b[name.n] = 0; fd = openat(_dirfd, name.b, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0600); }
         if (fd >= 0) {
             writeAll(fd, _header, _headerLen);
@@ -74,7 +74,7 @@ void install(const char* version) {
     std::string d = dir();
     std::string cur; for (size_t i = 1; i <= d.size(); i++) if (i == d.size() || d[i] == '/') { cur = d.substr(0, i); mkdir(cur.c_str(), 0700); }
     _dirfd = open(d.c_str(), O_RDONLY | O_DIRECTORY | O_CLOEXEC);
-    Buf h; h.s("Vikey crash report\nVersion: "); h.s(version); h.s("\nProcess: ibus-engine-vikey\n");
+    Buf h; h.s("LightKey crash report\nVersion: "); h.s(version); h.s("\nProcess: ibus-engine-lightkey\n");
     memcpy(_header, h.b, std::min(h.n, sizeof _header)); _headerLen = std::min(h.n, sizeof _header);
     time_t now = time(nullptr); struct tm tm; localtime_r(&now, &tm); _gmtoff = tm.tm_gmtoff;
     void* warm[4]; backtrace(warm, 4);   // loads libgcc_s now: the first backtrace() may allocate
@@ -90,7 +90,7 @@ std::vector<std::string> pending() {
     if (DIR* dp = opendir(d.c_str())) {
         while (struct dirent* e = readdir(dp)) {
             std::string n = e->d_name;
-            if (n.rfind("vikey-", 0) != 0 || n.size() < 5 || n.compare(n.size() - 4, 4, ".txt")) continue;
+            if (n.rfind("lightkey-", 0) != 0 || n.size() < 5 || n.compare(n.size() - 4, 4, ".txt")) continue;
             struct stat st; std::string p = d + "/" + n;
             if (stat(p.c_str(), &st) == 0 && S_ISREG(st.st_mode) && st.st_size > 0 && st.st_mtime > since) found.push_back({p, st.st_mtime});
         }

@@ -1,4 +1,4 @@
-package app.vikey
+package app.lightkey
 
 import android.content.Context
 import android.content.Intent
@@ -12,13 +12,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import app.vikey.ime.Settings
-import app.vikey.ui.AcknowledgementsScreen
-import app.vikey.ui.MainScreen
-import app.vikey.ui.OnboardingScreen
-import app.vikey.ui.VikeyTheme
+import app.lightkey.ime.Settings
+import app.lightkey.ui.AcknowledgementsScreen
+import app.lightkey.ui.MainScreen
+import app.lightkey.ui.OnboardingScreen
+import app.lightkey.ui.LightKeyTheme
 
-/** Whether the user has enabled Vikey in Settings › Keyboards, and whether it is the current keyboard. */
+/** Whether the user has enabled LightKey in Settings › Keyboards, and whether it is the current keyboard. */
 object KeyboardStatus {
     fun isAdded(c: Context): Boolean {
         val imm = c.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
@@ -26,7 +26,7 @@ object KeyboardStatus {
     }
     fun isSelected(c: Context) = SysSettings.Secure.getString(c.contentResolver, SysSettings.Secure.DEFAULT_INPUT_METHOD)?.startsWith(c.packageName) == true
     fun openSettings(c: Context) = c.startActivity(Intent(SysSettings.ACTION_INPUT_METHOD_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-    /** Settings › Apps › Vikey › Language (Android 13+). */
+    /** Settings › Apps › LightKey › Language (Android 13+). */
     fun openAppLanguage(c: Context) = c.startActivity(Intent(SysSettings.ACTION_APP_LOCALE_SETTINGS, android.net.Uri.fromParts("package", c.packageName, null)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     fun showPicker(c: Context) = (c.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).showInputMethodPicker()
 }
@@ -37,7 +37,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         val prefs = Settings.prefs(this)
         setContent {
-            VikeyTheme {
+            LightKeyTheme {
                 var didOnboard by remember { mutableStateOf(prefs.getBoolean(Settings.DID_ONBOARD, false)) }
                 var showAck by remember { mutableStateOf(false) }
                 when {

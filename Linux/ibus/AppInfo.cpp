@@ -3,7 +3,7 @@
 #include <gio/gdesktopappinfo.h>
 #include <algorithm>
 #include <ctime>
-namespace vikey { namespace apps {
+namespace lightkey { namespace apps {
 namespace {
 struct Entry { Installed app; std::string wmClass, idBase, exec; };
 std::vector<Entry> _entries; std::vector<Installed> _shown; time_t _loaded = 0;

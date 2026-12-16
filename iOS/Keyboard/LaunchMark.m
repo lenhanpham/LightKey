@@ -7,7 +7,7 @@
 #include <unistd.h>
 
 // The launch log's first line for this process (D71), written before iOS starts any opening. iOS sometimes kills a
-// new keyboard process inside its own launch code, before any Vikey code runs (D70: "___nsx_pingHost:", 13 crash
+// new keyboard process inside its own launch code, before any LightKey code runs (D70: "___nsx_pingHost:", 13 crash
 // reports from 12 phones), and the phone keeps nothing the user can find. A process whose lines stop at this one
 // died that way. Plain C, a few microseconds: nothing here may slow the launch (D64).
 

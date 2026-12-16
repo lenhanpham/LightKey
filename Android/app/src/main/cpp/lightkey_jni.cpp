@@ -25,7 +25,7 @@ static bool keyFor(jchar c, Uint16& key, bool& shift) {
     }
     return false;
 }
-static VikeyDriver* D(jlong h) { return reinterpret_cast<VikeyDriver*>(h); }
+static LightKeyDriver* D(jlong h) { return reinterpret_cast<LightKeyDriver*>(h); }
 /// Edit result packed as a Java String: first char = deleteCount, second = flags (1 = language changed), then the text.
 static jstring packEdit(JNIEnv* env, const VKEdit& e) {
     std::u16string s; s.push_back((char16_t)e.deleteCount); s.push_back((char16_t)(e.languageChanged ? 1 : 0)); s += e.text;
@@ -51,29 +51,29 @@ static jobjectArray packCandidates(JNIEnv* env, const std::vector<TMCandidate>& 
 }
 
 extern "C" {
-JNIEXPORT jlong JNICALL Java_app_vikey_ime_VikeyDriver_create(JNIEnv*, jclass) { auto* d = new VikeyDriver(); d->pauseAfterManual = 5; return reinterpret_cast<jlong>(d); }
-JNIEXPORT void JNICALL Java_app_vikey_ime_VikeyDriver_destroy(JNIEnv*, jclass, jlong h) { delete D(h); }
-JNIEXPORT jint JNICALL Java_app_vikey_ime_VikeyDriver_language(JNIEnv*, jclass, jlong) { return vLanguage; }
-JNIEXPORT void JNICALL Java_app_vikey_ime_VikeyDriver_setLanguage(JNIEnv*, jclass, jlong h, jint l) { D(h)->setLanguage(l); }
-JNIEXPORT void JNICALL Java_app_vikey_ime_VikeyDriver_configure(JNIEnv*, jclass, jlong h, jboolean autoSwitch, jdouble pause, jboolean spelling, jboolean restore, jboolean modern) {
+JNIEXPORT jlong JNICALL Java_app_lightkey_ime_LightKeyDriver_create(JNIEnv*, jclass) { auto* d = new LightKeyDriver(); d->pauseAfterManual = 5; return reinterpret_cast<jlong>(d); }
+JNIEXPORT void JNICALL Java_app_lightkey_ime_LightKeyDriver_destroy(JNIEnv*, jclass, jlong h) { delete D(h); }
+JNIEXPORT jint JNICALL Java_app_lightkey_ime_LightKeyDriver_language(JNIEnv*, jclass, jlong) { return vLanguage; }
+JNIEXPORT void JNICALL Java_app_lightkey_ime_LightKeyDriver_setLanguage(JNIEnv*, jclass, jlong h, jint l) { D(h)->setLanguage(l); }
+JNIEXPORT void JNICALL Java_app_lightkey_ime_LightKeyDriver_configure(JNIEnv*, jclass, jlong h, jboolean autoSwitch, jdouble pause, jboolean spelling, jboolean restore, jboolean modern) {
     D(h)->autoSwitch = autoSwitch; D(h)->pauseAfterManual = pause;   // not vAutoSwitchByTyping: the driver sets it on the next key, so a pause after a manual switch stays
     vCheckSpelling = spelling; vSetCheckSpelling(); vRestoreIfWrongSpelling = restore; vUseModernOrthography = modern;
 }
-JNIEXPORT void JNICALL Java_app_vikey_ime_VikeyDriver_setTelexStyle(JNIEnv*, jclass, jint style) { vTelexStyle = style < 0 ? 0 : style > 2 ? 2 : style; }   // D56
-JNIEXPORT jstring JNICALL Java_app_vikey_ime_VikeyDriver_typeChar(JNIEnv* env, jclass, jlong h, jchar c, jdouble now) {
+JNIEXPORT void JNICALL Java_app_lightkey_ime_LightKeyDriver_setTelexStyle(JNIEnv*, jclass, jint style) { vTelexStyle = style < 0 ? 0 : style > 2 ? 2 : style; }   // D56
+JNIEXPORT jstring JNICALL Java_app_lightkey_ime_LightKeyDriver_typeChar(JNIEnv* env, jclass, jlong h, jchar c, jdouble now) {
     Uint16 key; bool shift;
     if (!keyFor(c, key, shift)) { D(h)->resetContext(); VKEdit e; e.text.push_back((char16_t)c); return packEdit(env, e); }
     return packEdit(env, D(h)->press(key, shift, now));
 }
-JNIEXPORT jstring JNICALL Java_app_vikey_ime_VikeyDriver_backspace(JNIEnv* env, jclass, jlong h, jdouble now) { return packEdit(env, D(h)->press(KEY_DELETE, false, now)); }
-JNIEXPORT void JNICALL Java_app_vikey_ime_VikeyDriver_manualSwitch(JNIEnv*, jclass, jlong h, jdouble now) { D(h)->manualSwitch(now); }
-JNIEXPORT void JNICALL Java_app_vikey_ime_VikeyDriver_resetContext(JNIEnv*, jclass, jlong h) { D(h)->resetContext(); }
+JNIEXPORT jstring JNICALL Java_app_lightkey_ime_LightKeyDriver_backspace(JNIEnv* env, jclass, jlong h, jdouble now) { return packEdit(env, D(h)->press(KEY_DELETE, false, now)); }
+JNIEXPORT void JNICALL Java_app_lightkey_ime_LightKeyDriver_manualSwitch(JNIEnv*, jclass, jlong h, jdouble now) { D(h)->manualSwitch(now); }
+JNIEXPORT void JNICALL Java_app_lightkey_ime_LightKeyDriver_resetContext(JNIEnv*, jclass, jlong h) { D(h)->resetContext(); }
 
-JNIEXPORT jbyte JNICALL Java_app_vikey_ime_VikeyDriver_pickLetter(JNIEnv* env, jclass, jfloat x, jfloat y, jstring prefix, jint vi, jbyteArray letters, jfloatArray rects) {
+JNIEXPORT jbyte JNICALL Java_app_lightkey_ime_LightKeyDriver_pickLetter(JNIEnv* env, jclass, jfloat x, jfloat y, jstring prefix, jint vi, jbyteArray letters, jfloatArray rects) {
     std::vector<TMKey> k = keysOf(env, letters, rects); const char* p = env->GetStringUTFChars(prefix, nullptr);
     char r = TouchModel::pick(x, y, p, vi, k.data(), (int)k.size()); env->ReleaseStringUTFChars(prefix, p); return (jbyte)r;
 }
-JNIEXPORT jobjectArray JNICALL Java_app_vikey_ime_VikeyDriver_candidates(JNIEnv* env, jclass, jstring typed, jfloatArray xs, jfloatArray ys, jint vi, jbyteArray letters, jfloatArray rects, jint max) {
+JNIEXPORT jobjectArray JNICALL Java_app_lightkey_ime_LightKeyDriver_candidates(JNIEnv* env, jclass, jstring typed, jfloatArray xs, jfloatArray ys, jint vi, jbyteArray letters, jfloatArray rects, jint max) {
     std::vector<TMKey> k = keysOf(env, letters, rects); const char* t = env->GetStringUTFChars(typed, nullptr);
     std::vector<TMCandidate> c((size_t)max); jfloat *px = nullptr, *py = nullptr;
     if (xs) px = env->GetFloatArrayElements(xs, nullptr); if (ys) py = env->GetFloatArrayElements(ys, nullptr);
@@ -82,7 +82,7 @@ JNIEXPORT jobjectArray JNICALL Java_app_vikey_ime_VikeyDriver_candidates(JNIEnv*
     env->ReleaseStringUTFChars(typed, t);
     return packCandidates(env, c, n);
 }
-JNIEXPORT jboolean JNICALL Java_app_vikey_ime_VikeyDriver_shouldCorrect(JNIEnv* env, jclass, jstring typed, jobjectArray cands) {
+JNIEXPORT jboolean JNICALL Java_app_lightkey_ime_LightKeyDriver_shouldCorrect(JNIEnv* env, jclass, jstring typed, jobjectArray cands) {
     jsize n = env->GetArrayLength(cands); std::vector<TMCandidate> c((size_t)n);
     for (jsize i = 0; i < n; i++) {   // unpack letters \t text \t vi \t score
         jstring s = (jstring)env->GetObjectArrayElement(cands, i); const jchar* ch = env->GetStringChars(s, nullptr); jsize len = env->GetStringLength(s);
@@ -93,7 +93,7 @@ JNIEXPORT jboolean JNICALL Java_app_vikey_ime_VikeyDriver_shouldCorrect(JNIEnv* 
     }
     const char* t = env->GetStringUTFChars(typed, nullptr); bool r = TouchModel::shouldCorrect(t, c.data(), (int)n); env->ReleaseStringUTFChars(typed, t); return r;
 }
-JNIEXPORT jobjectArray JNICALL Java_app_vikey_ime_VikeyDriver_completions(JNIEnv* env, jclass, jstring prefix, jint vi, jint max) {
+JNIEXPORT jobjectArray JNICALL Java_app_lightkey_ime_LightKeyDriver_completions(JNIEnv* env, jclass, jstring prefix, jint vi, jint max) {
     const char* p = env->GetStringUTFChars(prefix, nullptr); std::vector<TMCandidate> out; 
     for (int pass = 0; pass < 2; pass++) {
         int lang = pass == 0 ? vi : !vi; char words[16][32]; int scores[16];   // 16 per language, like iOS (VKCompletions)
@@ -110,8 +110,8 @@ JNIEXPORT jobjectArray JNICALL Java_app_vikey_ime_VikeyDriver_completions(JNIEnv
     for (size_t i = 1; i < out.size(); i++) for (size_t j = i; j > 0 && out[j].score > out[j - 1].score; j--) std::swap(out[j], out[j - 1]);
     return packCandidates(env, out, (int)out.size());
 }
-JNIEXPORT jboolean JNICALL Java_app_vikey_ime_VikeyDriver_keepTyped(JNIEnv* env, jclass, jstring typed) { const char* t = env->GetStringUTFChars(typed, nullptr); bool r = TouchModel::keep(t); env->ReleaseStringUTFChars(typed, t); return r; }
-JNIEXPORT jboolean JNICALL Java_app_vikey_ime_VikeyDriver_keepWord(JNIEnv* env, jclass, jstring typed) { const char* t = env->GetStringUTFChars(typed, nullptr); bool r = TouchModel::keepWord(t); env->ReleaseStringUTFChars(typed, t); return r; }
-JNIEXPORT jboolean JNICALL Java_app_vikey_ime_VikeyDriver_isVietnameseSpelling(JNIEnv* env, jclass, jstring letters) { const char* l = env->GetStringUTFChars(letters, nullptr); bool r = vAutoSwitchIsVietnameseSpelling(l); env->ReleaseStringUTFChars(letters, l); return r; }
-JNIEXPORT jint JNICALL Java_app_vikey_ime_VikeyDriver_wordScore(JNIEnv* env, jclass, jint vi, jstring letters) { const char* l = env->GetStringUTFChars(letters, nullptr); int s = vAutoSwitchWordScore(vi, l, nullptr, nullptr); env->ReleaseStringUTFChars(letters, l); return s; }
+JNIEXPORT jboolean JNICALL Java_app_lightkey_ime_LightKeyDriver_keepTyped(JNIEnv* env, jclass, jstring typed) { const char* t = env->GetStringUTFChars(typed, nullptr); bool r = TouchModel::keep(t); env->ReleaseStringUTFChars(typed, t); return r; }
+JNIEXPORT jboolean JNICALL Java_app_lightkey_ime_LightKeyDriver_keepWord(JNIEnv* env, jclass, jstring typed) { const char* t = env->GetStringUTFChars(typed, nullptr); bool r = TouchModel::keepWord(t); env->ReleaseStringUTFChars(typed, t); return r; }
+JNIEXPORT jboolean JNICALL Java_app_lightkey_ime_LightKeyDriver_isVietnameseSpelling(JNIEnv* env, jclass, jstring letters) { const char* l = env->GetStringUTFChars(letters, nullptr); bool r = vAutoSwitchIsVietnameseSpelling(l); env->ReleaseStringUTFChars(letters, l); return r; }
+JNIEXPORT jint JNICALL Java_app_lightkey_ime_LightKeyDriver_wordScore(JNIEnv* env, jclass, jint vi, jstring letters) { const char* l = env->GetStringUTFChars(letters, nullptr); int s = vAutoSwitchWordScore(vi, l, nullptr, nullptr); env->ReleaseStringUTFChars(letters, l); return s; }
 }

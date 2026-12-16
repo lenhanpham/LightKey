@@ -1,11 +1,11 @@
-package app.vikey.ime
+package app.lightkey.ime
 
 import java.nio.ByteBuffer
 import java.text.Normalizer
 
 /**
  * Next-word table: "context<TAB>w1<TAB>w2<TAB>w3" lines, sorted by context bytes (Tools/predict/pack.py from
- * vikey-data's counts of 2- and 3-word sequences). Memory-mapped and binary-searched: no load time, little memory.
+ * lightkey-data's counts of 2- and 3-word sequences). Memory-mapped and binary-searched: no load time, little memory.
  * The bar's last resort, when neither model has next words. Port of iOS/Keyboard/NextWords.swift (the same file,
  * iOS/Keyboard/NextWords.tsv).
  */

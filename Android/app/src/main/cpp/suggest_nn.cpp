@@ -58,7 +58,7 @@ extern "C" void vkNNOutput(const uint8_t* base, int projW, int projB, int emb, i
 }
 
 extern "C" {
-JNIEXPORT void JNICALL Java_app_vikey_ime_SuggestNNNative_step(JNIEnv* env, jclass, jobject buf, jint emb, jint wih, jint whh, jint bias,
+JNIEXPORT void JNICALL Java_app_lightkey_ime_SuggestNNNative_step(JNIEnv* env, jclass, jobject buf, jint emb, jint wih, jint whh, jint bias,
                                                              jint E, jint H, jint t, jfloatArray hs, jfloatArray cs) {
     auto* base = (const uint8_t*)env->GetDirectBufferAddress(buf);
     if (!base) return;
@@ -68,7 +68,7 @@ JNIEXPORT void JNICALL Java_app_vikey_ime_SuggestNNNative_step(JNIEnv* env, jcla
     if (c) env->ReleasePrimitiveArrayCritical(cs, c, 0);
     if (h) env->ReleasePrimitiveArrayCritical(hs, h, 0);
 }
-JNIEXPORT void JNICALL Java_app_vikey_ime_SuggestNNNative_output(JNIEnv* env, jclass, jobject buf, jint projW, jint projB, jint emb, jint outB,
+JNIEXPORT void JNICALL Java_app_lightkey_ime_SuggestNNNative_output(JNIEnv* env, jclass, jobject buf, jint projW, jint projB, jint emb, jint outB,
                                                                jint E, jint H, jint V, jfloatArray hs, jfloatArray z, jfloatArray probs) {
     auto* base = (const uint8_t*)env->GetDirectBufferAddress(buf);
     if (!base) return;

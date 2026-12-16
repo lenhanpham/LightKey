@@ -1,4 +1,4 @@
-package app.vikey.ime
+package app.lightkey.ime
 
 import android.content.Context
 import android.content.SharedPreferences
@@ -30,6 +30,6 @@ object Settings {
         HAPTICS to true, DIAGNOSTICS to false, SUGGESTIONS to true, AUTO_CORRECT to true,
     )
 
-    fun prefs(c: Context): SharedPreferences = c.getSharedPreferences("vikey", Context.MODE_PRIVATE)
+    fun prefs(c: Context): SharedPreferences = c.getSharedPreferences("lightkey", Context.MODE_PRIVATE)
     fun bool(c: Context, key: String) = prefs(c).getBoolean(key, defaults[key] ?: false)
 }

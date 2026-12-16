@@ -1,7 +1,7 @@
 import UIKit
 
-/// The strip's corner: one element for both the VI/EN switch and the Vikey mark (Tony picked design A, 2026-11-02).
-/// When the keyboard comes up it opens as [Vi] Vikey with the letters springing in, then folds its letters down into
+/// The strip's corner: one element for both the VI/EN switch and the LightKey mark (Tony picked design A, 2026-11-02).
+/// When the keyboard comes up it opens as [Vi] LightKey with the letters springing in, then folds its letters down into
 /// VI / EN. A switch unfurls the language's name ("Tiếng Việt", "English") for a moment, then folds back.
 /// Purely visual: KeyboardView routes taps on the corner to the language key under it.
 final class LangMarkView: UIView {
@@ -25,7 +25,7 @@ final class LangMarkView: UIView {
     private let langLabel = UILabel()
     private let tile = UIView()
     private let tileLabel = UILabel()
-    private let letters: [UILabel] = "Vikey".enumerated().map { i, c in
+    private let letters: [UILabel] = "LightKey".enumerated().map { i, c in
         let l = UILabel(); l.text = String(c); l.font = .systemFont(ofSize: 16.5, weight: .bold); l.tag = i; l.sizeToFit(); return l
     }
 
@@ -73,7 +73,7 @@ final class LangMarkView: UIView {
     private func restyle() {
         langLabel.textColor = brand
         tile.backgroundColor = indigo
-        letters.forEach { $0.textColor = $0.tag >= 2 ? brand : ink }
+        letters.forEach { $0.textColor = $0.tag >= 5 ? brand : ink }
         if !introRunning { capsule.backgroundColor = vietnamese ? tint : keyFill }
     }
 
@@ -141,28 +141,23 @@ final class LangMarkView: UIView {
     }
 
     private func morphCollapse(_ g: Int) {
-        // "key" drops away right to left, the tile spins out, "Vi" settles into the pill as VI
-        for (n, l) in letters.reversed().enumerated() where l.tag >= 2 {
-            UIView.animate(withDuration: 0.28, delay: Double(n) * 0.04, options: .curveEaseIn) {
+        // the word drops away right to left, the tile spins out, the pill settles into VI / EN
+        for (n, l) in letters.reversed().enumerated() {
+            UIView.animate(withDuration: 0.24, delay: 0.04 + Double(n) * 0.03, options: .curveEaseIn) {
                 l.alpha = 0; l.transform = CGAffineTransform(translationX: 0, y: 9).scaledBy(x: 0.7, y: 0.7)
             }
         }
         UIView.animate(withDuration: 0.3, delay: 0.05, options: .curveEaseIn) {
             self.tile.alpha = 0; self.tile.transform = CGAffineTransform(scaleX: 0.2, y: 0.2).rotated(by: .pi / 2)
         }
-        let vi = letters.filter { $0.tag < 2 }
-        let target = CGPoint(x: pillWidth / 2, y: bounds.height / 2)
-        UIView.animate(withDuration: 0.5, delay: 0.12, usingSpringWithDamping: 0.75, initialSpringVelocity: 0) {
+        UIView.animate(withDuration: 0.5, delay: 0.15, usingSpringWithDamping: 0.75, initialSpringVelocity: 0) {
             self.capsule.frame.size.width = self.pillWidth
             self.capsule.backgroundColor = self.vietnamese ? self.tint : self.keyFill
-            let w = vi.reduce(0) { $0 + $1.bounds.width }
-            var x = target.x - w / 2
-            for l in vi { l.center = CGPoint(x: x + l.bounds.width / 2, y: target.y); x += l.bounds.width; l.textColor = self.brand }
         }
         after(0.42, g) {
             self.langLabel.text = self.vietnamese ? "VI" : "EN"
             self.langLabel.frame = CGRect(x: 0, y: -0.5, width: self.pillWidth, height: self.bounds.height)
-            UIView.animate(withDuration: 0.22) { self.langLabel.alpha = 1; vi.forEach { $0.alpha = 0 } }
+            UIView.animate(withDuration: 0.22) { self.langLabel.alpha = 1 }
         }
         after(0.75, g) { self.introRunning = false; self.restyle(); self.settle() }
     }

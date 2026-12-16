@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Fit Vikey's English tap areas to Apple's: which key a touch types, from where it lands and how likely each letter
+"""Fit LightKey's English tap areas to Apple's: which key a touch types, from where it lands and how likely each letter
 is next. Input: the log of iOS/Tests/TapAreaBenchTests (TAPCTXDATA: a context's keys and next-letter chances from
-SuggestLM.nextLetters; TAPAREA: each point, with Apple's key and Vikey's current one).
+SuggestLM.nextLetters; TAPAREA: each point, with Apple's key and LightKey's current one).
 
     tapfit.py BENCH.log [--test-every 4]
 Contexts c03, c07, … (every 4th) are held out: the parameters are fitted on the others and scored on these.
@@ -128,13 +128,13 @@ def main():
     ctx, pts = load(a.log)
     F = features(ctx, pts)
     gold = np.array([label(p["apple"]) for p in pts], dtype=object)
-    now = np.array([label(p["vikey"]) for p in pts], dtype=object)
+    now = np.array([label(p["lightkey"]) for p in pts], dtype=object)
     texts = list(dict.fromkeys(p["text"] for p in pts))   # the contexts in their order
     cid = np.array([texts.index(p["text"]) for p in pts])
     test = cid % a.test_every == a.test_every - 1
     train = ~test
     print(f"{len(pts)} points, {len(ctx)} contexts; train {train.sum()}, test {test.sum()}")
-    print(f"Vikey now:      train {100 * agreement(now, gold, train):.1f}%  test {100 * agreement(now, gold, test):.1f}%")
+    print(f"LightKey now:      train {100 * agreement(now, gold, train):.1f}%  test {100 * agreement(now, gold, test):.1f}%")
     start = dict(sx=0.35, sy=0.25, w=0.5, floor=0.03, sfloor=0.03, pdel=0.01, pshift=0.01, sure=0, ox=0, oy=0)
     geo = dict(start, w=0)
     print(f"keys only:      train {100 * agreement(predict(F, geo), gold, train):.1f}%  test {100 * agreement(predict(F, geo), gold, test):.1f}%")

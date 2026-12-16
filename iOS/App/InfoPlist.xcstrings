@@ -6,13 +6,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Vikey listens when you tap the mic on the Vikey keyboard and turns your speech into text with OpenAI."
+            "value": "LightKey listens when you tap the mic on the LightKey keyboard and turns your speech into text with OpenAI."
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Vikey nghe khi bạn chạm micro trên bàn phím Vikey và dùng OpenAI để chuyển giọng nói thành chữ."
+            "value": "LightKey nghe khi bạn chạm micro trên bàn phím LightKey và dùng OpenAI để chuyển giọng nói thành chữ."
           }
         }
       }

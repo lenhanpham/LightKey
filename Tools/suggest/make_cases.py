@@ -10,7 +10,7 @@ Each case is [id, text before the cursor, letters to type]:
 Texts are split in two by line (dev to tune on, test to report), so no sentence is in both (repeated lines are
 kept once).
 Writes cases_<split>.json (lists of [id, context, letters, word, kind]) and apple_in_<split>.json ([id, context,
-letters]: what apple_run.sh and vikey_run.sh read).
+letters]: what apple_run.sh and lightkey_run.sh read).
 """
 import json, random, re, sys
 

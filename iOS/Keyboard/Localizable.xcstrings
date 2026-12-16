@@ -369,18 +369,18 @@
     }
    }
   },
-  "Chưa có khoá OpenAI. Thêm khoá trong ứng dụng Vikey." : {
+  "Chưa có khoá OpenAI. Thêm khoá trong ứng dụng LightKey." : {
    "localizations" : {
     "en" : {
      "stringUnit" : {
       "state" : "translated",
-      "value" : "No OpenAI key yet. Add one in the Vikey app."
+      "value" : "No OpenAI key yet. Add one in the LightKey app."
      }
     },
     "vi" : {
      "stringUnit" : {
       "state" : "translated",
-      "value" : "Chưa có khoá OpenAI. Thêm khoá trong ứng dụng Vikey."
+      "value" : "Chưa có khoá OpenAI. Thêm khoá trong ứng dụng LightKey."
      }
     }
    }
@@ -433,18 +433,18 @@
     }
    }
   },
-  "Khoá OpenAI không đúng. Kiểm tra lại trong ứng dụng Vikey." : {
+  "Khoá OpenAI không đúng. Kiểm tra lại trong ứng dụng LightKey." : {
    "localizations" : {
     "en" : {
      "stringUnit" : {
       "state" : "translated",
-      "value" : "The OpenAI key didn't work. Check it in the Vikey app."
+      "value" : "The OpenAI key didn't work. Check it in the LightKey app."
      }
     },
     "vi" : {
      "stringUnit" : {
       "state" : "translated",
-      "value" : "Khoá OpenAI không đúng. Kiểm tra lại trong ứng dụng Vikey."
+      "value" : "Khoá OpenAI không đúng. Kiểm tra lại trong ứng dụng LightKey."
      }
     }
    }
@@ -465,34 +465,34 @@
     }
    }
   },
-  "Mất kết nối với ứng dụng Vikey. Chạm micro để thử lại." : {
+  "Mất kết nối với ứng dụng LightKey. Chạm micro để thử lại." : {
    "localizations" : {
     "en" : {
      "stringUnit" : {
       "state" : "translated",
-      "value" : "Lost touch with the Vikey app. Tap the mic to try again."
+      "value" : "Lost touch with the LightKey app. Tap the mic to try again."
      }
     },
     "vi" : {
      "stringUnit" : {
       "state" : "translated",
-      "value" : "Mất kết nối với ứng dụng Vikey. Chạm micro để thử lại."
+      "value" : "Mất kết nối với ứng dụng LightKey. Chạm micro để thử lại."
      }
     }
    }
   },
-  "Mở Vikey" : {
+  "Mở LightKey" : {
    "localizations" : {
     "en" : {
      "stringUnit" : {
       "state" : "translated",
-      "value" : "Open Vikey"
+      "value" : "Open LightKey"
      }
     },
     "vi" : {
      "stringUnit" : {
       "state" : "translated",
-      "value" : "Mở Vikey"
+      "value" : "Mở LightKey"
      }
     }
    }
@@ -529,34 +529,34 @@
     }
    }
   },
-  "Vikey chưa được dùng micro. Bật trong Cài đặt › Vikey." : {
+  "LightKey chưa được dùng micro. Bật trong Cài đặt › LightKey." : {
    "localizations" : {
     "en" : {
      "stringUnit" : {
       "state" : "translated",
-      "value" : "Vikey can't use the microphone. Turn it on in Settings › Vikey."
+      "value" : "LightKey can't use the microphone. Turn it on in Settings › LightKey."
      }
     },
     "vi" : {
      "stringUnit" : {
       "state" : "translated",
-      "value" : "Vikey chưa được dùng micro. Bật trong Cài đặt › Vikey."
+      "value" : "LightKey chưa được dùng micro. Bật trong Cài đặt › LightKey."
      }
     }
    }
   },
-  "Vikey mở ra để bật micro. Chạm ◀ ở góc trên bên trái để quay lại đây và nói." : {
+  "LightKey mở ra để bật micro. Chạm ◀ ở góc trên bên trái để quay lại đây và nói." : {
    "localizations" : {
     "en" : {
      "stringUnit" : {
       "state" : "translated",
-      "value" : "Vikey opens to turn on the mic. Tap ◀ in the top-left corner to come back here and speak."
+      "value" : "LightKey opens to turn on the mic. Tap ◀ in the top-left corner to come back here and speak."
      }
     },
     "vi" : {
      "stringUnit" : {
       "state" : "translated",
-      "value" : "Vikey mở ra để bật micro. Chạm ◀ ở góc trên bên trái để quay lại đây và nói."
+      "value" : "LightKey mở ra để bật micro. Chạm ◀ ở góc trên bên trái để quay lại đây và nói."
      }
     }
    }
@@ -625,18 +625,18 @@
     }
    }
   },
-  "Đang mở Vikey…" : {
+  "Đang mở LightKey…" : {
    "localizations" : {
     "en" : {
      "stringUnit" : {
       "state" : "translated",
-      "value" : "Opening Vikey…"
+      "value" : "Opening LightKey…"
      }
     },
     "vi" : {
      "stringUnit" : {
       "state" : "translated",
-      "value" : "Đang mở Vikey…"
+      "value" : "Đang mở LightKey…"
      }
     }
    }
@@ -673,18 +673,18 @@
     }
    }
   },
-  "Để nói thay vì gõ, bật Cho phép Truy cập đầy đủ: Cài đặt › Vikey › Bàn phím. Bàn phím không bao giờ gửi chữ bạn gõ ra khỏi máy." : {
+  "Để nói thay vì gõ, bật Cho phép Truy cập đầy đủ: Cài đặt › LightKey › Bàn phím. Bàn phím không bao giờ gửi chữ bạn gõ ra khỏi máy." : {
    "localizations" : {
     "en" : {
      "stringUnit" : {
       "state" : "translated",
-      "value" : "To speak instead of typing, turn on Allow Full Access: Settings › Vikey › Keyboards. The keyboard never sends what you type off your phone."
+      "value" : "To speak instead of typing, turn on Allow Full Access: Settings › LightKey › Keyboards. The keyboard never sends what you type off your phone."
      }
     },
     "vi" : {
      "stringUnit" : {
       "state" : "translated",
-      "value" : "Để nói thay vì gõ, bật Cho phép Truy cập đầy đủ: Cài đặt › Vikey › Bàn phím. Bàn phím không bao giờ gửi chữ bạn gõ ra khỏi máy."
+      "value" : "Để nói thay vì gõ, bật Cho phép Truy cập đầy đủ: Cài đặt › LightKey › Bàn phím. Bàn phím không bao giờ gửi chữ bạn gõ ra khỏi máy."
      }
     }
    }
@@ -721,18 +721,18 @@
     }
    }
   },
-  "Không mở được ứng dụng Vikey. Chạm micro để thử lại." : {
+  "Không mở được ứng dụng LightKey. Chạm micro để thử lại." : {
    "localizations" : {
     "en" : {
      "stringUnit" : {
       "state" : "translated",
-      "value" : "Couldn't open the Vikey app. Tap the mic to try again."
+      "value" : "Couldn't open the LightKey app. Tap the mic to try again."
      }
     },
     "vi" : {
      "stringUnit" : {
       "state" : "translated",
-      "value" : "Không mở được ứng dụng Vikey. Chạm micro để thử lại."
+      "value" : "Không mở được ứng dụng LightKey. Chạm micro để thử lại."
      }
     }
    }

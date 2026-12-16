@@ -2,7 +2,7 @@ import StoreKit
 import SwiftUI
 import UIKit
 
-/// What the keyboard's nudge opens (vikey://review): the App Store's review page.
+/// What the keyboard's nudge opens (lightkey://review): the App Store's review page.
 @MainActor
 enum ReviewPrompt {
     /// Apple's in-app review sheet, which Apple may decide not to show (3 times a year at most).
@@ -14,7 +14,7 @@ enum ReviewPrompt {
     static let writeReviewURL = URL(string: "https://apps.apple.com/app/id6827958793?action=write-review")!
 
     static func handle(_ url: URL, openURL: OpenURLAction) {
-        guard url.scheme == "vikey" else { return }
+        guard url.scheme == "lightkey" else { return }
         switch url.host {
         // The App Store's review page, not Apple's sheet: the sheet may not show (3 a year, never in TestFlight).
         case "review": openURL(writeReviewURL)

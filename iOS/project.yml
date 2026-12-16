@@ -1,4 +1,4 @@
-name: VikeyiOS
+name: LightKeyiOS
 options:
   bundleIdPrefix: com.devuap
   deploymentTarget:
@@ -16,7 +16,7 @@ settings:
     LOCALIZATION_PREFERS_STRING_CATALOGS: YES
     CODE_SIGN_STYLE: Automatic
 targets:
-  Vikey:
+  LightKey:
     type: application
     platform: iOS
     sources:
@@ -28,17 +28,17 @@ targets:
       - path: ../App/Model/Acknowledgements.swift
       - path: ../App/Model/Brand.swift
     dependencies:
-      - target: VikeyKeyboard
+      - target: LightKeyKeyboard
     info:
       path: App/Info.plist
       properties:
-        CFBundleDisplayName: Vikey
+        CFBundleDisplayName: LightKey
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleURLTypes:
-          - CFBundleURLName: com.devuap.vikey.ios
-            CFBundleURLSchemes: [vikey]   # the keyboard's Vikey mark opens the app; its mic: vikey://dictate
-        NSMicrophoneUsageDescription: "Vikey listens when you tap the mic on the Vikey keyboard and turns your speech into text with OpenAI."
+          - CFBundleURLName: com.devuap.lightkey.ios
+            CFBundleURLSchemes: [lightkey]   # the keyboard's LightKey mark opens the app; its mic: lightkey://dictate
+        NSMicrophoneUsageDescription: "LightKey listens when you tap the mic on the LightKey keyboard and turns your speech into text with OpenAI."
         UIBackgroundModes: [audio]   # the microphone stays ready for the keyboard after you go back to your app
         UILaunchScreen: {}
         ITSAppUsesNonExemptEncryption: false
@@ -47,16 +47,16 @@ targets:
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
     entitlements:
-      path: App/Vikey.entitlements
+      path: App/LightKey.entitlements
       properties:
-        com.apple.security.application-groups: [group.com.devuap.vikey]
+        com.apple.security.application-groups: [group.com.devuap.lightkey]
     settings:
       base:
-        PRODUCT_NAME: Vikey
-        PRODUCT_BUNDLE_IDENTIFIER: com.devuap.vikey.ios
+        PRODUCT_NAME: LightKey
+        PRODUCT_BUNDLE_IDENTIFIER: com.devuap.lightkey.ios
         TARGETED_DEVICE_FAMILY: "1"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
-  VikeyKeyboard:
+  LightKeyKeyboard:
     type: app-extension
     platform: iOS
     sources:
@@ -72,7 +72,7 @@ targets:
     info:
       path: Keyboard/Info.plist
       properties:
-        CFBundleDisplayName: Vikey
+        CFBundleDisplayName: LightKey
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleDevelopmentRegion: en
@@ -86,18 +86,18 @@ targets:
             PrimaryLanguage: mul
             RequestsOpenAccess: true
     entitlements:
-      path: Keyboard/VikeyKeyboard.entitlements
+      path: Keyboard/LightKeyKeyboard.entitlements
       properties:
-        com.apple.security.application-groups: [group.com.devuap.vikey]
+        com.apple.security.application-groups: [group.com.devuap.lightkey]
     settings:
       base:
-        PRODUCT_NAME: VikeyKeyboard
-        PRODUCT_BUNDLE_IDENTIFIER: com.devuap.vikey.ios.keyboard
+        PRODUCT_NAME: LightKeyKeyboard
+        PRODUCT_BUNDLE_IDENTIFIER: com.devuap.lightkey.ios.keyboard
         TARGETED_DEVICE_FAMILY: "1"
         SWIFT_OBJC_BRIDGING_HEADER: Keyboard/Keyboard-Bridging-Header.h
         HEADER_SEARCH_PATHS: ["$(SRCROOT)/../Engine", "$(SRCROOT)/../Engine/platforms", "$(SRCROOT)/Shared"]
         APPLICATION_EXTENSION_API_ONLY: YES
-  VikeyTests:
+  LightKeyTests:
     type: bundle.unit-test
     platform: iOS
     sources:
@@ -114,13 +114,13 @@ targets:
           - "platforms/linux.h"
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.devuap.vikey.ios.tests
+        PRODUCT_BUNDLE_IDENTIFIER: com.devuap.lightkey.ios.tests
         SWIFT_OBJC_BRIDGING_HEADER: Keyboard/Keyboard-Bridging-Header.h
         HEADER_SEARCH_PATHS: ["$(SRCROOT)/../Engine", "$(SRCROOT)/../Engine/platforms", "$(SRCROOT)/Shared"]
         GENERATE_INFOPLIST_FILE: YES
   # The keyboard's memory budget (MemoryTests/KeyboardMemoryTests.swift): a bundle of its own, so its process holds
   # nothing from the other tests.
-  VikeyMemoryTests:
+  LightKeyMemoryTests:
     type: bundle.unit-test
     platform: iOS
     sources:
@@ -137,14 +137,14 @@ targets:
           - "platforms/linux.h"
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.devuap.vikey.ios.memorytests
+        PRODUCT_BUNDLE_IDENTIFIER: com.devuap.lightkey.ios.memorytests
         SWIFT_OBJC_BRIDGING_HEADER: Keyboard/Keyboard-Bridging-Header.h
         HEADER_SEARCH_PATHS: ["$(SRCROOT)/../Engine", "$(SRCROOT)/../Engine/platforms", "$(SRCROOT)/Shared"]
         GENERATE_INFOPLIST_FILE: YES
 schemes:
-  Vikey:
+  LightKey:
     build:
       targets:
-        Vikey: all
+        LightKey: all
     test:
-      targets: [VikeyTests, VikeyMemoryTests]
+      targets: [LightKeyTests, LightKeyMemoryTests]

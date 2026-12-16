@@ -8,7 +8,7 @@
 #include <string>
 #include <vector>
 
-namespace vikey { namespace emoji {
+namespace lightkey { namespace emoji {
 
 void install(HINSTANCE inst);   // at launch: remembers the instance; the index and popup load on first open
 void toggle();

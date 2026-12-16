@@ -1,13 +1,13 @@
-// Installed apps (their .desktop entries) for the names Vikey keeps per app (AppList.h): the panel menu says
+// Installed apps (their .desktop entries) for the names LightKey keeps per app (AppList.h): the panel menu says
 // "Tự chuyển ở Remmina", and the Excluded apps tab lists only apps installed here, with their names and icons.
 #pragma once
 #include <gio/gio.h>
 #include <string>
 #include <vector>
-namespace vikey { namespace apps {
+namespace lightkey { namespace apps {
 struct Installed {
     std::string name;   // "Remmina"
-    std::string key;    // what Vikey saves for it: its StartupWMClass, else its desktop id (org.remmina.Remmina), else its program
+    std::string key;    // what LightKey saves for it: its StartupWMClass, else its desktop id (org.remmina.Remmina), else its program
     std::string id;     // the desktop id, "org.remmina.Remmina.desktop"
     GIcon* icon;        // owned by the list's cache, may be null
 };

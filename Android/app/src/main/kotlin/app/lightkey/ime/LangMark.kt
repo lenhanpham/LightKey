@@ -1,4 +1,4 @@
-package app.vikey.ime
+package app.lightkey.ime
 
 import android.graphics.Canvas
 import android.graphics.Color
@@ -15,8 +15,8 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 /**
- * The strip's corner: one element for both the VI/EN switch and the Vikey mark. Port of iOS/Keyboard/LangMark.swift
- * (Tony picked design A, 2026-11-02). When the keyboard comes up it opens as [Vi] Vikey with the letters springing in,
+ * The strip's corner: one element for both the VI/EN switch and the LightKey mark. Port of iOS/Keyboard/LangMark.swift
+ * (Tony picked design A, 2026-11-02). When the keyboard comes up it opens as [Vi] LightKey with the letters springing in,
  * then folds its letters down into VI / EN. A switch unfurls the language's name ("Tiếng Việt", "English") for a moment,
  * then folds back. Purely visual: KeyboardView routes taps on the corner to the language key under it. Drawn on the
  * keyboard's canvas; the animations are functions of the time since they started (UIKit's springs, approximated).
@@ -43,7 +43,7 @@ class LangMark(private val view: View, private val d: Float) {
     private val label = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER; typeface = font(700) }
     private val letterPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = font(700) }
     private val tilePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER; typeface = font(900); color = Color.WHITE }
-    private val word = "Vikey"
+    private val word = "LightKey"
     private val r = RectF()
 
     val animating get() = mode != Mode.REST || SystemClock.uptimeMillis() - pressedAt < 330
@@ -126,7 +126,7 @@ class LangMark(private val view: View, private val d: Float) {
         var capW = mix(pill, wide, out)
         val capScale = mix(0.6f, 1f, out)
         val capAlpha = min(1.0, out * 1.6).toFloat()
-        if (tc > 0) capW = mix(wide, pill, spring(tc, 0.12, 0.5, 0.75))
+        if (tc > 0) capW = mix(wide, pill, spring(tc, 0.15, 0.5, 0.75))
         r.set(x0, y0, x0 + capW, y0 + H)
         val cx = r.centerX(); val cy = r.centerY()
         c.save(); c.scale(capScale, capScale, cx, cy)
@@ -144,18 +144,16 @@ class LangMark(private val view: View, private val d: Float) {
             c.drawText("Vi", r.centerX(), r.centerY() - (tilePaint.descent() + tilePaint.ascent()) / 2, tilePaint)
             c.restore()
         }
-        // the letters: rise one after another; "key" drops away right to left, "Vi" settles into the pill
+        // the letters: rise one after another; in the collapse they drop away right to left
         var x = x0 + 12 * d + tileS + 7 * d
-        val viW = widths[0] + widths[1]
-        var vx = x0 + pill / 2 - viW / 2
-        val viFade = if (tc > 0.42) linear(tc, 0.42, 0.22) else 0.0
+        val labelFade = if (tc > 0.42) linear(tc, 0.42, 0.22) else 0.0
         for ((i, ch) in word.withIndex()) {
             val p = spring(t, 0.16 + i * 0.045, 0.5, 0.6)
-            var alpha = min(1.0, p * 1.4); var dy = 10 * d * (1 - p); var scale = 1.0; var lx = x
-            var color = if (i >= 2) brand else ink
+            var alpha = min(1.0, p * 1.4); var dy = 10 * d * (1 - p); var scale = 1.0; val lx = x
+            val color = if (i >= 5) brand else ink
             if (tc > 0) {
-                if (i >= 2) { val q = easeIn(tc, (4 - i) * 0.04, 0.28); alpha = 1 - q; dy = (9 * d * q).toDouble(); scale = 1 - 0.3 * q }
-                else { lx = mix(x, vx, spring(tc, 0.12, 0.5, 0.75)); color = brand; alpha = 1 - viFade }
+                val q = easeIn(tc, 0.04 + (word.length - 1 - i) * 0.03, 0.24)
+                alpha = 1 - q; dy = (9 * d * q).toDouble(); scale = 1 - 0.3 * q
             }
             if (alpha > 0) {
                 letterPaint.color = color; letterPaint.alpha = (255 * alpha.coerceIn(0.0, 1.0)).toInt()
@@ -165,9 +163,8 @@ class LangMark(private val view: View, private val d: Float) {
                 c.restore()
             }
             x += widths[i]
-            if (i < 2) vx += widths[i]
         }
-        if (viFade > 0) text(c, if (vietnamese) "VI" else "EN", x0 + pill / 2, y0 + H / 2, brand, viFade.toFloat())
+        if (labelFade > 0) text(c, if (vietnamese) "VI" else "EN", x0 + pill / 2, y0 + H / 2, brand, labelFade.toFloat())
         if (layer >= 0) c.restoreToCount(layer)
         c.restore()
     }

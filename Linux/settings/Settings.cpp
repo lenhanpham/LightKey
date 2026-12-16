@@ -1,13 +1,13 @@
-// vikey-settings: the Vikey window on Linux (GTK4 + libadwaita), 1:1 with the Mac app's MainView:
-// header (icon, Vikey, hotkey hint, Tiếng Việt / English), grouped rows with switches and (?) tips.
+// lightkey-settings: the LightKey window on Linux (GTK4 + libadwaita), 1:1 with the Mac app's MainView:
+// header (icon, LightKey, hotkey hint, Tiếng Việt / English), grouped rows with switches and (?) tips.
 // Also: the typing-log window (--log), About (--about) with Ghi nhận (--acknowledgements), the first-run guide
 // (--guide, Guide.cpp), the emoji picker (--emoji, Emoji.cpp), the update check (--check-update [--quiet]) and the
 // crash report question (--crash-report [--dialog], CrashReport.cpp).
-// Settings live in ~/.config/vikey/settings.json; the IBus engine watches that file.
+// Settings live in ~/.config/lightkey/settings.json; the IBus engine watches that file.
 #include "Common.h"
 #include "../ibus/AppList.h"
 #include "../ibus/AppInfo.h"
-#ifdef VIKEY_HAVE_X11
+#ifdef LIGHTKEY_HAVE_X11
 #include <X11/Xlib.h>
 #include <X11/Xatom.h>
 #include <X11/Xutil.h>
@@ -18,7 +18,7 @@
 #include <cstring>
 #include <ctime>
 #include <algorithm>
-using namespace vikey;
+using namespace lightkey;
 
 // ---- shared helpers (Common.h) ------------------------------------------------------------------------------
 namespace ui {
@@ -95,7 +95,7 @@ GtkWidget* tipTitle(const char* title, const char* tip) {
 }
 GtkWidget* wordmark(int px) {
     GtkWidget* l = gtk_label_new(nullptr);
-    char m[256]; snprintf(m, sizeof m, "<span weight=\"bold\" size=\"%dpt\">Vi<span foreground=\"%s\">key</span></span>", px * 3 / 4,
+    char m[256]; snprintf(m, sizeof m, "<span weight=\"bold\" size=\"%dpt\">Light<span foreground=\"%s\">Key</span></span>", px * 3 / 4,
         adw_style_manager_get_dark(adw_style_manager_get_default()) ? "#8C87FF" : "#4F46E5");
     gtk_label_set_markup(GTK_LABEL(l), m); gtk_label_set_xalign(GTK_LABEL(l), 0); return l;
 }
@@ -125,7 +125,7 @@ bool usesIBusPreferences() {
     return cinnamon;
 }
 
-int vikeyInInputSources() {
+int lightkeyInInputSources() {
     GSettingsSchemaSource* src = g_settings_schema_source_get_default(); if (!src) return -1;
     // Cinnamon can have the GNOME schema installed, but IBus Preferences writes its own engine list.
     bool ibus = usesIBusPreferences();
@@ -138,18 +138,18 @@ int vikeyInInputSources() {
     int found = 0;
     if (ibus) {
         gchar** engines = g_settings_get_strv(s, key);
-        found = g_strv_contains(engines, "vikey");
+        found = g_strv_contains(engines, "lightkey");
         g_strfreev(engines);
     } else {
         GVariant* v = g_settings_get_value(s, key);
         GVariantIter it; const char *type, *id; g_variant_iter_init(&it, v);
-        while (g_variant_iter_next(&it, "(&s&s)", &type, &id)) if (!strcmp(type, "ibus") && !strcmp(id, "vikey")) found = 1;
+        while (g_variant_iter_next(&it, "(&s&s)", &type, &id)) if (!strcmp(type, "ibus") && !strcmp(id, "lightkey")) found = 1;
         g_variant_unref(v);
     }
     g_object_unref(s);
     return found;
 }
-void spawnSelf(const char* arg) { gchar* argv[] = {(gchar*)"vikey-settings", (gchar*)arg, nullptr}; g_spawn_async(nullptr, argv, nullptr, (GSpawnFlags)G_SPAWN_SEARCH_PATH, nullptr, nullptr, nullptr, nullptr); }
+void spawnSelf(const char* arg) { gchar* argv[] = {(gchar*)"lightkey-settings", (gchar*)arg, nullptr}; g_spawn_async(nullptr, argv, nullptr, (GSpawnFlags)G_SPAWN_SEARCH_PATH, nullptr, nullptr, nullptr, nullptr); }
 
 // ---- main window ----------------------------------------------------------------------------------------------
 // The Mac's MainView since 1.0.30: the language switch on top, then tabs (Chung, Tự chuyển, Gõ tiếng Việt, Emoji,
@@ -204,11 +204,11 @@ static GtkWidget* group(GtkWidget* page, const char* title) {
     if (ADW_IS_PREFERENCES_PAGE(page)) adw_preferences_page_add(ADW_PREFERENCES_PAGE(page), ADW_PREFERENCES_GROUP(g)); else gtk_box_append(GTK_BOX(page), g);
     return g;
 }
-static void refreshSetup() { int in = vikeyInInputSources(); gtk_widget_set_visible(_setupLink, in == 0); gtk_widget_set_visible(_hint, in != 0); gtk_switch_set_active(GTK_SWITCH(_loginSw), in != 0); }
+static void refreshSetup() { int in = lightkeyInInputSources(); gtk_widget_set_visible(_setupLink, in == 0); gtk_widget_set_visible(_hint, in != 0); gtk_switch_set_active(GTK_SWITCH(_loginSw), in != 0); }
 static void onSettingsFile(GFileMonitor*, GFile*, GFile*, GFileMonitorEvent, gpointer) { prefs::reload(); syncSeg(); setHint(); }
 
 static void onFeedback(GtkButton*, gpointer) {   // no lambdas in G_CALLBACK (see the Linux compile fixes)
-    g_app_info_launch_default_for_uri("https://vikey.app/feedback?platform=linux&v=" VIKEY_VERSION, nullptr, nullptr);
+    g_app_info_launch_default_for_uri("https://lightkey.app/feedback?platform=linux&v=" LIGHTKEY_VERSION, nullptr, nullptr);
 }
 
 // ---- Loại trừ (excluded apps): the Mac's list, by window class (AppList.h) ------------------------------------------
@@ -244,11 +244,11 @@ static void rebuildExcluded() {
         adw_preferences_group_add(ADW_PREFERENCES_GROUP(_exclGroup), r); _exclRows.push_back(r);
     }
 }
-/// Apps with a window open that Vikey can tell apart: X11 / XWayland windows (Wayland gives an input method no app name).
+/// Apps with a window open that LightKey can tell apart: X11 / XWayland windows (Wayland gives an input method no app name).
 struct OpenApp { std::string cls, name; };
 static std::vector<OpenApp> openApps() {
     std::vector<OpenApp> out;
-#ifdef VIKEY_HAVE_X11
+#ifdef LIGHTKEY_HAVE_X11
     Display* d = XOpenDisplay(nullptr); if (!d) return out;
     // a window can close while the list is walked: its BadWindow must not end the process (Xlib's default handler exits)
     XErrorHandler before = XSetErrorHandler([](Display*, XErrorEvent*) -> int { return 0; });
@@ -258,7 +258,7 @@ static std::vector<OpenApp> openApps() {
         for (unsigned long i = 0; i < n; i++) {
             XClassHint h = {}; if (!XGetClassHint(d, w[i], &h)) continue;
             std::string cls = h.res_class ? h.res_class : "", inst = h.res_name ? h.res_name : ""; if (h.res_class) XFree(h.res_class); if (h.res_name) XFree(h.res_name);
-            if (cls.empty() || apps::lower(cls).rfind("vikey", 0) == 0) continue;
+            if (cls.empty() || apps::lower(cls).rfind("lightkey", 0) == 0) continue;
             bool dup = false; for (auto& o : out) if (apps::lower(o.cls) == apps::lower(cls)) dup = true; if (dup) continue;
             out.push_back({cls, apps::displayName(cls, inst)});
         }
@@ -317,7 +317,7 @@ static void chooseOtherApp() {
 /// The excluded apps' group, on its own so it can move (the Mac may put it under a "Nâng cao" tab, PR #156).
 static void excludedGroup(GtkWidget* page) {
     _exclGroup = group(page, nullptr);
-    adw_preferences_group_set_description(ADW_PREFERENCES_GROUP(_exclGroup), "Trong các ứng dụng này Vikey không gõ tiếng Việt và không tự chuyển (hợp với phần mềm điều khiển máy từ xa). Phím chuyển Anh/Việt vẫn dùng được. Trên Wayland chỉ với ứng dụng X11.");
+    adw_preferences_group_set_description(ADW_PREFERENCES_GROUP(_exclGroup), "Trong các ứng dụng này LightKey không gõ tiếng Việt và không tự chuyển (hợp với phần mềm điều khiển máy từ xa). Phím chuyển Anh/Việt vẫn dùng được. Trên Wayland chỉ với ứng dụng X11.");
     // one add button (the Mac's "Thêm ứng dụng" menu: the apps open now, then any other) and "Mặc định"
     GtkWidget* bar = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8); gtk_widget_set_margin_top(bar, 6); gtk_widget_set_margin_bottom(bar, 6);
     GtkWidget* add = gtk_menu_button_new(); gtk_menu_button_set_label(GTK_MENU_BUTTON(add), "Thêm ứng dụng");
@@ -348,22 +348,22 @@ static GtkWidget* generalTab() {
     adw_action_row_add_suffix(ADW_ACTION_ROW(hkRow), _hotkeyRec);
     switchRow(g1, "Âm báo khi chuyển", "Phát một âm ngắn mỗi lần bạn bấm phím chuyển Anh/Việt: lên giọng khi sang tiếng Việt, xuống giọng khi sang tiếng Anh.", "!beep", 0, G_CALLBACK(onBeep));
     GtkWidget* g2 = group(page, nullptr);
-    // IBus starts Vikey with the session while it is an input source: the switch shows that (set it up in the guide)
+    // IBus starts LightKey with the session while it is an input source: the switch shows that (set it up in the guide)
     _loginSw = gtk_switch_new(); gtk_widget_set_valign(_loginSw, GTK_ALIGN_CENTER); gtk_widget_set_sensitive(_loginSw, FALSE);
-    GtkWidget* lr = row(g2, "Mở Vikey khi đăng nhập", "IBus tự mở Vikey mỗi khi bạn đăng nhập, khi Vikey có trong Cài đặt › Bàn phím › Nguồn nhập."); adw_action_row_add_suffix(ADW_ACTION_ROW(lr), _loginSw);
-    switchRow(g2, "Tự động cập nhật", "Mỗi ngày Vikey kiểm tra bản mới trên vikey.app và báo cho bạn khi có. Bản mới cài bằng gói .deb/.rpm từ vikey.app.", "AutoUpdate", 1);
-    switchRow(g2, "Tự gửi báo cáo lỗi", "Khi Vikey bị thoát đột ngột, tự gửi báo cáo lỗi lần mở sau mà không hỏi. Báo cáo chỉ có thông tin kỹ thuật: vị trí lỗi trong mã, phiên bản Vikey và Linux. Không có chữ bạn đã gõ.", "CrashReportsAuto", 0);
-    GtkWidget* fb = row(g2, "Góp ý", "Báo lỗi hoặc góp ý cho Vikey: mở trang vikey.app/feedback trong trình duyệt.");   // same row as the Mac's
+    GtkWidget* lr = row(g2, "Mở LightKey khi đăng nhập", "IBus tự mở LightKey mỗi khi bạn đăng nhập, khi LightKey có trong Cài đặt › Bàn phím › Nguồn nhập."); adw_action_row_add_suffix(ADW_ACTION_ROW(lr), _loginSw);
+    switchRow(g2, "Tự động cập nhật", "Mỗi ngày LightKey kiểm tra bản mới trên lightkey.app và báo cho bạn khi có. Bản mới cài bằng gói .deb/.rpm từ lightkey.app.", "AutoUpdate", 1);
+    switchRow(g2, "Tự gửi báo cáo lỗi", "Khi LightKey bị thoát đột ngột, tự gửi báo cáo lỗi lần mở sau mà không hỏi. Báo cáo chỉ có thông tin kỹ thuật: vị trí lỗi trong mã, phiên bản LightKey và Linux. Không có chữ bạn đã gõ.", "CrashReportsAuto", 0);
+    GtkWidget* fb = row(g2, "Góp ý", "Báo lỗi hoặc góp ý cho LightKey: mở trang lightkey.app/feedback trong trình duyệt.");   // same row as the Mac's
     GtkWidget* fbBtn = gtk_button_new_with_label("Gửi góp ý…"); gtk_widget_set_valign(fbBtn, GTK_ALIGN_CENTER);
     g_signal_connect(fbBtn, "clicked", G_CALLBACK(onFeedback), nullptr); adw_action_row_add_suffix(ADW_ACTION_ROW(fb), fbBtn);
     return page;
 }
 static GtkWidget* autoTab() {
     GtkWidget* page = tabBox(); GtkWidget* g = group(page, nullptr);
-    switchRow(g, "Tự chuyển Anh/Việt", "Gõ một từ tiếng Anh khi đang ở tiếng Việt (hoặc ngược lại), Vikey tự sửa từ đó và chuyển chế độ. Bấm Xoá ngay sau đó để hoàn tác.", "AutoSwitchByTyping", 1);
-    switchRow(g, "Tạm dừng 5 giây", "Khi bạn tự bấm chuyển Anh/Việt, Vikey không tự chuyển trong 5 giây, để giữ đúng lựa chọn của bạn.", "PauseAutoAfterManual", 1);
+    switchRow(g, "Tự chuyển Anh/Việt", "Gõ một từ tiếng Anh khi đang ở tiếng Việt (hoặc ngược lại), LightKey tự sửa từ đó và chuyển chế độ. Bấm Xoá ngay sau đó để hoàn tác.", "AutoSwitchByTyping", 1);
+    switchRow(g, "Tạm dừng 5 giây", "Khi bạn tự bấm chuyển Anh/Việt, LightKey không tự chuyển trong 5 giây, để giữ đúng lựa chọn của bạn.", "PauseAutoAfterManual", 1);
     // Linux: Wayland gives an input method no app identity, so only X11 apps are told apart (PLAN.md)
-    switchRow(g, "Nhớ theo ứng dụng", "Vikey nhớ bạn dùng tiếng Anh hay tiếng Việt ở mỗi ứng dụng và tự chuyển lại khi bạn quay về ứng dụng đó. Trên Wayland chỉ với ứng dụng X11.", "UseSmartSwitchKey", 1);
+    switchRow(g, "Nhớ theo ứng dụng", "LightKey nhớ bạn dùng tiếng Anh hay tiếng Việt ở mỗi ứng dụng và tự chuyển lại khi bạn quay về ứng dụng đó. Trên Wayland chỉ với ứng dụng X11.", "UseSmartSwitchKey", 1);
     return page;
 }
 static GtkWidget* vietTab() {
@@ -376,7 +376,7 @@ static GtkWidget* vietTab() {
     const char* marks[] = {"hoà, thuý", "hòa, thúy", nullptr}; GtkWidget* dd = gtk_drop_down_new_from_strings(marks); gtk_widget_set_valign(dd, GTK_ALIGN_CENTER); gtk_drop_down_set_selected(GTK_DROP_DOWN(dd), prefs::getInt("ModernOrthography", 1) ? 0 : 1);
     g_signal_connect(dd, "notify::selected", G_CALLBACK(onMark), nullptr); adw_action_row_add_suffix(ADW_ACTION_ROW(markRow), dd);
     switchRow(g, "Kiểm tra chính tả", "Chỉ bỏ dấu khi từ đang gõ đúng quy tắc chính tả tiếng Việt.", "Spelling", 1);
-    switchRow(g, "Trả lại phím khi sai", "Khi gõ xong một từ sai chính tả tiếng Việt, Vikey trả lại đúng các phím bạn đã gõ.", "RestoreIfInvalidWord", 1);
+    switchRow(g, "Trả lại phím khi sai", "Khi gõ xong một từ sai chính tả tiếng Việt, LightKey trả lại đúng các phím bạn đã gõ.", "RestoreIfInvalidWord", 1);
     switchRow(g, "Chính tả teencode", "Giữ các từ kiểu chat như zui zẻ, zậy, dzô, gòy, thík, bíe thay vì trả lại phím. Chỉ những từ teencode quen thuộc, nên từ tiếng Anh như zero, look vẫn giữ nguyên.", "Teencode", 1);
     return page;
 }
@@ -389,7 +389,7 @@ static GtkWidget* emojiTab() {
 }
 
 void buildMain(GtkApplication* app) {
-    GtkWidget* win = adw_application_window_new(app); gtk_window_set_title(GTK_WINDOW(win), "Vikey");
+    GtkWidget* win = adw_application_window_new(app); gtk_window_set_title(GTK_WINDOW(win), "LightKey");
     gtk_window_set_resizable(GTK_WINDOW(win), FALSE);   // it fits the tab shown, like the Mac window
     int screenH = 900;
     if (GListModel* mons = gdk_display_get_monitors(gdk_display_get_default())) if (GdkMonitor* m = (GdkMonitor*)g_list_model_get_item(mons, 0)) { GdkRectangle r; gdk_monitor_get_geometry(m, &r); screenH = r.height; g_object_unref(m); }
@@ -397,11 +397,11 @@ void buildMain(GtkApplication* app) {
     GtkWidget* root = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0); gtk_widget_set_size_request(root, 480, -1);
     // header: icon, wordmark + hint (or the IBus setup link), segmented Tiếng Việt / English
     GtkWidget* head = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 12); gtk_widget_set_margin_start(head, 20); gtk_widget_set_margin_end(head, 20); gtk_widget_set_margin_bottom(head, 4);
-    GtkWidget* icon = gtk_image_new_from_icon_name("vikey"); gtk_image_set_pixel_size(GTK_IMAGE(icon), 44); gtk_box_append(GTK_BOX(head), icon);
+    GtkWidget* icon = gtk_image_new_from_icon_name("lightkey"); gtk_image_set_pixel_size(GTK_IMAGE(icon), 44); gtk_box_append(GTK_BOX(head), icon);
     GtkWidget* col = gtk_box_new(GTK_ORIENTATION_VERTICAL, 2); gtk_widget_set_hexpand(col, TRUE); gtk_widget_set_valign(col, GTK_ALIGN_CENTER);
     gtk_box_append(GTK_BOX(col), wordmark(22));
     _hint = gtk_label_new(""); gtk_widget_add_css_class(_hint, "dim-label"); gtk_label_set_xalign(GTK_LABEL(_hint), 0); gtk_box_append(GTK_BOX(col), _hint);
-    _setupLink = gtk_button_new_with_label("Thêm Vikey vào nguồn nhập…"); gtk_widget_add_css_class(_setupLink, "link"); gtk_widget_set_halign(_setupLink, GTK_ALIGN_START);   // the Mac's "Cấp quyền Trợ năng…"
+    _setupLink = gtk_button_new_with_label("Thêm LightKey vào nguồn nhập…"); gtk_widget_add_css_class(_setupLink, "link"); gtk_widget_set_halign(_setupLink, GTK_ALIGN_START);   // the Mac's "Cấp quyền Trợ năng…"
     g_signal_connect(_setupLink, "clicked", G_CALLBACK(+[](GtkButton*, gpointer) { spawnSelf("--guide"); }), nullptr); gtk_box_append(GTK_BOX(col), _setupLink);
     gtk_box_append(GTK_BOX(head), col);
     GtkWidget* seg = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0); gtk_widget_add_css_class(seg, "linked"); gtk_widget_set_valign(seg, GTK_ALIGN_CENTER);
@@ -428,7 +428,7 @@ void buildMain(GtkApplication* app) {
     gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(sc), stack); gtk_box_append(GTK_BOX(root), sc);
     std::string saved = prefs::getString("MainWindowTab", "general"); bool known = false; for (auto& t : kTabs) if (saved == t.id) known = true;
     adw_view_stack_set_visible_child_name(ADW_VIEW_STACK(stack), known ? saved.c_str() : "general");
-    if (const char* t = getenv("VIKEY_MAIN_TAB")) adw_view_stack_set_visible_child_name(ADW_VIEW_STACK(stack), t);   // screenshots
+    if (const char* t = getenv("LIGHTKEY_MAIN_TAB")) adw_view_stack_set_visible_child_name(ADW_VIEW_STACK(stack), t);   // screenshots
     g_signal_connect(stack, "notify::visible-child-name", G_CALLBACK(+[](GObject* s, GParamSpec*, gpointer) {
         const char* n = adw_view_stack_get_visible_child_name(ADW_VIEW_STACK(s)); if (n) prefs::setString("MainWindowTab", n); }), nullptr);
     setHint(); refreshEnabled(); refreshSetup();
@@ -545,7 +545,7 @@ static const Credit kWordData[] = {
     {"HPLT v2", "High Performance Language Technologies", "CC0", "https://hplt-project.org"},
     {"MADLAD-400", "Google", "ODC-By 1.0", "https://huggingface.co/datasets/allenai/MADLAD-400"},
     {"Reddit comments", "tensorshield/reddit_dataset_157", "MIT", "https://huggingface.co/datasets/tensorshield/reddit_dataset_157"},
-    {"Vietnamese forums and reader comments", "VnExpress, Tuổi Trẻ, Tinhte, Otofun, Dạy Nhau Học", "word statistics", "https://vikey.app/acknowledgements"},
+    {"Vietnamese forums and reader comments", "VnExpress, Tuổi Trẻ, Tinhte, Otofun, Dạy Nhau Học", "word statistics", "https://lightkey.app/acknowledgements"},
     {"Emoji names and keywords (CLDR)", "Unicode, Inc.", "Unicode License v3", "https://cldr.unicode.org"},
     {"Emojibase", "Miles Johnson", "MIT", "https://emojibase.dev"}};
 static const Credit kTestData[] = {
@@ -573,8 +573,8 @@ static AdwDialog* acknowledgementsDialog() {
     AdwDialog* d = adw_dialog_new(); adw_dialog_set_title(d, "Ghi nhận"); adw_dialog_set_content_width(d, 520); adw_dialog_set_content_height(d, 600);
     GtkWidget* tv = adw_toolbar_view_new(); adw_toolbar_view_add_top_bar(ADW_TOOLBAR_VIEW(tv), adw_header_bar_new());
     GtkWidget* page = adw_preferences_page_new();
-    creditGroup(page, "Mã nguồn", "Vikey dùng mã nguồn của:", kCode);
-    creditGroup(page, "Dữ liệu từ ngữ", "Vikey tự chuyển Anh/Việt nhờ thống kê từ ngữ đếm từ các nguồn này. Trong ứng dụng chỉ có số liệu thống kê, không có văn bản nào.", kWordData);
+    creditGroup(page, "Mã nguồn", "LightKey dùng mã nguồn của:", kCode);
+    creditGroup(page, "Dữ liệu từ ngữ", "LightKey tự chuyển Anh/Việt nhờ thống kê từ ngữ đếm từ các nguồn này. Trong ứng dụng chỉ có số liệu thống kê, không có văn bản nào.", kWordData);
     creditGroup(page, "Dữ liệu kiểm thử", "Chỉ dùng để đo và cải thiện độ chính xác, không có trong ứng dụng.", kTestData);
     adw_toolbar_view_set_content(ADW_TOOLBAR_VIEW(tv), page); adw_dialog_set_child(d, tv);
     return d;
@@ -589,20 +589,20 @@ static void presentAlone(GtkApplication* app, AdwDialog* d) {
 void buildAcknowledgements(GtkApplication* app) { presentAlone(app, acknowledgementsDialog()); }
 static void buildAbout(GtkApplication* app) {
     AdwDialog* d = adw_about_dialog_new();
-    adw_about_dialog_set_application_name(ADW_ABOUT_DIALOG(d), "Vikey"); adw_about_dialog_set_application_icon(ADW_ABOUT_DIALOG(d), "vikey"); adw_about_dialog_set_version(ADW_ABOUT_DIALOG(d), VIKEY_VERSION);
-    adw_about_dialog_set_developer_name(ADW_ABOUT_DIALOG(d), "Tony Dinh"); adw_about_dialog_set_website(ADW_ABOUT_DIALOG(d), "https://vikey.app"); adw_about_dialog_set_license_type(ADW_ABOUT_DIALOG(d), GTK_LICENSE_GPL_3_0);
+    adw_about_dialog_set_application_name(ADW_ABOUT_DIALOG(d), "LightKey"); adw_about_dialog_set_application_icon(ADW_ABOUT_DIALOG(d), "lightkey"); adw_about_dialog_set_version(ADW_ABOUT_DIALOG(d), LIGHTKEY_VERSION);
+    adw_about_dialog_set_developer_name(ADW_ABOUT_DIALOG(d), "Tony Dinh"); adw_about_dialog_set_website(ADW_ABOUT_DIALOG(d), "https://lightkey.app"); adw_about_dialog_set_license_type(ADW_ABOUT_DIALOG(d), GTK_LICENSE_GPL_3_0);
     adw_about_dialog_set_comments(ADW_ABOUT_DIALOG(d), "Gõ tiếng Việt, tự chuyển Anh/Việt cho bạn.\nDựa trên OpenKey của Tuyen Mai (GPL-3.0).");
-    adw_about_dialog_add_link(ADW_ABOUT_DIALOG(d), "Ghi nhận", "vikey:acknowledgements");
+    adw_about_dialog_add_link(ADW_ABOUT_DIALOG(d), "Ghi nhận", "lightkey:acknowledgements");
     g_signal_connect(d, "activate-link", G_CALLBACK(+[](AdwAboutDialog* d, const char* uri, gpointer) -> gboolean {
-        if (strcmp(uri, "vikey:acknowledgements")) return FALSE;
+        if (strcmp(uri, "lightkey:acknowledgements")) return FALSE;
         presentAcknowledgements(GTK_WIDGET(d)); return TRUE; }), nullptr);
     presentAlone(app, d);
 }
 
 // ---- update check ----------------------------------------------------------------------------------------------
-// vikey.app/release.json has the Linux version under "linux"; the package manager installs (.deb/.rpm from the site).
+// lightkey.app/release.json has the Linux version under "linux"; the package manager installs (.deb/.rpm from the site).
 static std::string fetchRelease() {
-    const char* url = getenv("VIKEY_RELEASE_URL"); if (!url || !*url) url = "https://vikey.app/release.json";   // override for tests
+    const char* url = getenv("LIGHTKEY_RELEASE_URL"); if (!url || !*url) url = "https://lightkey.app/release.json";   // override for tests
     gchar* argv[] = {(gchar*)"curl", (gchar*)"-fsSL", (gchar*)"--max-time", (gchar*)"15", (gchar*)url, nullptr};
     gchar* out = nullptr; gint status = 0;
     if (!g_spawn_sync(nullptr, argv, nullptr, (GSpawnFlags)(G_SPAWN_SEARCH_PATH | G_SPAWN_STDERR_TO_DEV_NULL), nullptr, nullptr, &out, nullptr, &status, nullptr) || status != 0) { g_free(out); return ""; }
@@ -621,22 +621,22 @@ static bool newer(const std::string& a, const std::string& b) {   // a > b, dott
     }
     return false;
 }
-static const char* kDownload = "https://vikey.app/download#linux";
+static const char* kDownload = "https://lightkey.app/download#linux";
 void checkUpdate(GtkApplication* app, bool quiet) {
     std::string latest = fetchRelease();
     if (quiet) {   // the engine's daily check: a notification only when there is a newer version
-        if (latest.empty() || !newer(latest, VIKEY_VERSION)) return;
-        std::string title = "Vikey " + latest + " đã có", body = std::string("Bạn đang dùng bản ") + VIKEY_VERSION + ".";
-        gchar* argv[] = {(gchar*)"notify-send", (gchar*)"-a", (gchar*)"Vikey", (gchar*)"-i", (gchar*)"vikey", (gchar*)"-A", (gchar*)"open=Tải về", (gchar*)title.c_str(), (gchar*)body.c_str(), nullptr};
+        if (latest.empty() || !newer(latest, LIGHTKEY_VERSION)) return;
+        std::string title = "LightKey " + latest + " đã có", body = std::string("Bạn đang dùng bản ") + LIGHTKEY_VERSION + ".";
+        gchar* argv[] = {(gchar*)"notify-send", (gchar*)"-a", (gchar*)"LightKey", (gchar*)"-i", (gchar*)"lightkey", (gchar*)"-A", (gchar*)"open=Tải về", (gchar*)title.c_str(), (gchar*)body.c_str(), nullptr};
         gchar* out = nullptr;
         if (g_spawn_sync(nullptr, argv, nullptr, (GSpawnFlags)(G_SPAWN_SEARCH_PATH | G_SPAWN_STDERR_TO_DEV_NULL), nullptr, nullptr, &out, nullptr, nullptr, nullptr) && out && g_str_has_prefix(out, "open")) openUri(kDownload);
         g_free(out); return;
     }
     AdwDialog* d;
     if (latest.empty()) d = adw_alert_dialog_new("Không kiểm tra được cập nhật", "Hãy kiểm tra kết nối mạng rồi thử lại.");
-    else if (newer(latest, VIKEY_VERSION)) d = adw_alert_dialog_new(("Vikey " + latest + " đã có").c_str(), (std::string("Bạn đang dùng bản ") + VIKEY_VERSION + ".").c_str());
-    else d = adw_alert_dialog_new("Đã là bản mới nhất", (std::string("Vikey ") + VIKEY_VERSION + ".").c_str());
-    if (!latest.empty() && newer(latest, VIKEY_VERSION)) {
+    else if (newer(latest, LIGHTKEY_VERSION)) d = adw_alert_dialog_new(("LightKey " + latest + " đã có").c_str(), (std::string("Bạn đang dùng bản ") + LIGHTKEY_VERSION + ".").c_str());
+    else d = adw_alert_dialog_new("Đã là bản mới nhất", (std::string("LightKey ") + LIGHTKEY_VERSION + ".").c_str());
+    if (!latest.empty() && newer(latest, LIGHTKEY_VERSION)) {
         adw_alert_dialog_add_responses(ADW_ALERT_DIALOG(d), "later", "Để sau", "download", "Tải về", nullptr);
         adw_alert_dialog_set_response_appearance(ADW_ALERT_DIALOG(d), "download", ADW_RESPONSE_SUGGESTED); adw_alert_dialog_set_default_response(ADW_ALERT_DIALOG(d), "download");
         g_signal_connect(d, "response", G_CALLBACK(+[](AdwAlertDialog*, const char* r, gpointer) { if (!strcmp(r, "download")) openUri(kDownload); }), nullptr);
@@ -662,7 +662,7 @@ int main(int argc, char** argv) {
     for (int i = 1; i < argc; i++) { if (!strcmp(argv[i], "--quiet")) _quiet = true; else if (!strcmp(argv[i], "--dialog")) _dialog = true; else if (!strncmp(argv[i], "--", 2)) _mode = argv[i]; }
     // an emoji hotkey saved before the recorder's rules (no Ctrl/Alt/Super, or the switch hotkey's keys) is cleared, so the window asks for a new one
     int ek = prefs::getInt("EmojiHotkey", 0); if (ek && (!(ek & 0x700) || sameKeys(ek, currentHotkey()))) prefs::setInt("EmojiHotkey", 0);
-    AdwApplication* app = adw_application_new(_mode == "--emoji" ? "app.vikey.Emoji" : "app.vikey.Settings", G_APPLICATION_NON_UNIQUE);
+    AdwApplication* app = adw_application_new(_mode == "--emoji" ? "app.lightkey.Emoji" : "app.lightkey.Settings", G_APPLICATION_NON_UNIQUE);
     g_signal_connect(app, "activate", G_CALLBACK(onActivate), nullptr);
     return g_application_run(G_APPLICATION(app), 0, nullptr);
 }

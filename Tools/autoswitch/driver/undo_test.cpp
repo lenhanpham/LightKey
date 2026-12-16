@@ -9,7 +9,7 @@ int vLanguage = 1, vSwitchKeyStatus = 0, vCheckSpelling = 1, vUseModernOrthograp
 static Uint16 K(char c) { static const Uint16 L[26] = {KEY_A,KEY_B,KEY_C,KEY_D,KEY_E,KEY_F,KEY_G,KEY_H,KEY_I,KEY_J,KEY_K,KEY_L,KEY_M,KEY_N,KEY_O,KEY_P,KEY_Q,KEY_R,KEY_S,KEY_T,KEY_U,KEY_V,KEY_W,KEY_X,KEY_Y,KEY_Z};
     return c == ' ' ? KEY_SPACE : c == '\n' ? KEY_RETURN : c == '<' ? KEY_DELETE : c == ',' ? KEY_COMMA : c == '.' ? KEY_DOT : L[c - 'a']; }
 static std::string type(const char* keys, bool scoreEachKey) {
-    VikeyDriver d; vLanguage = 1; d.resetContext(); std::u16string t;
+    LightKeyDriver d; vLanguage = 1; d.resetContext(); std::u16string t;
     std::string prefix;
     for (const char* p = keys; *p; p++) {
         if (*p == '|') { d.manualSwitch(0); continue; }

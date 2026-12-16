@@ -9,16 +9,16 @@ PAGES = os.path.join(ROOT, "pages")
 PAGES_EN = os.path.join(ROOT, "pages_en")   # English (D31), same file names
 DIST = os.path.join(ROOT, "dist")
 YEAR = datetime.date.today().year
-SITE = "https://vikey.app"
-GITHUB = "https://github.com/tonyminibot/Vikey"
+SITE = "https://lightkey.app"
+GITHUB = "https://github.com/tonyminibot/LightKey"
 
 T = {   # layout text per language (D31: Vietnamese at /, English at /en/)
     "vi": dict(features="Chức năng", faq="Câu hỏi", changelog="Phiên bản", download="Tải về", home="Trang chủ", support="Hỗ trợ",
                faq_long="Câu hỏi thường gặp", bugs="Báo lỗi", feedback="Gửi góp ý", privacy="Quyền riêng tư", ack="Ghi nhận", source="Mã nguồn",
-               license="Giấy phép GPL-3.0", switch="EN", switch_title="English", sitename="Vikey - Gõ tiếng Việt"),
+               license="Giấy phép GPL-3.0", switch="EN", switch_title="English", sitename="LightKey - Gõ tiếng Việt"),
     "en": dict(features="Features", faq="FAQ", changelog="Changelog", download="Download", home="Home", support="Support",
                faq_long="FAQ", bugs="Report a bug", feedback="Send feedback", privacy="Privacy", ack="Acknowledgements", source="Source code",
-               license="GPL-3.0 license", switch="VI", switch_title="Tiếng Việt", sitename="Vikey - Gõ tiếng Việt"),
+               license="GPL-3.0 license", switch="VI", switch_title="Tiếng Việt", sitename="LightKey - Gõ tiếng Việt"),
 }
 
 FLAG_VN = '<svg class="flag" viewBox="0 0 30 20" aria-hidden="true"><rect width="30" height="20" fill="#DA251D"/><polygon fill="#FFFF00" points="15,4 16.18,7.62 19.98,7.62 16.9,9.86 18.08,13.48 15,11.24 11.92,13.48 13.1,9.86 10.02,7.62 13.82,7.62"/></svg>'
@@ -35,7 +35,7 @@ def nav(lang, pre, other):
         flag = flag_gb(i) if lang == "vi" else FLAG_VN
         return f'<a class="lang" href="{other}" hreflang="{"en" if lang == "vi" else "vi"}" title="{t["switch_title"]}">{flag}{t["switch"]}</a>'
     return f"""<header class="nav"><div class="wrap">
-<a class="brand" href="{pre}/"><img src="/assets/icon.png" alt="" width="34" height="34"><span>Vi<b>key</b></span></a>
+<a class="brand" href="{pre}/"><img src="/assets/icon.png" alt="" width="34" height="34"><span>Light<b>Key</b></span></a>
 <nav><a href="{pre}/#features">{t["features"]}</a><a href="{pre}/faq">{t["faq"]}</a><a href="{pre}/changelog">{t["changelog"]}</a><a href="{GITHUB}">GitHub</a>{sw(1)}<a class="btn dl-direct" data-cta="short" href="{pre}/download">{t["download"]}</a></nav>
 <div class="nav-m">{sw(2)}<button class="menu-btn" type="button" aria-label="Menu" aria-expanded="false" aria-controls="mnav"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button></div>
 </div>
@@ -48,7 +48,7 @@ def footer(lang, pre):
     t = T[lang]
     return f"""<footer class="foot"><div class="wrap cols">
 <div class="col"><p class="muted">© {YEAR} Tony Dinh</p></div>
-<div class="col"><h4>Vikey</h4><a href="{pre}/">{t["home"]}</a><a href="{pre}/#features">{t["features"]}</a><a href="{pre}/download">{t["download"]}</a><a href="{pre}/changelog">{t["changelog"]}</a></div>
+<div class="col"><h4>LightKey</h4><a href="{pre}/">{t["home"]}</a><a href="{pre}/#features">{t["features"]}</a><a href="{pre}/download">{t["download"]}</a><a href="{pre}/changelog">{t["changelog"]}</a></div>
 <div class="col"><h4>{t["support"]}</h4><a href="{pre}/faq">{t["faq_long"]}</a><a href="{pre}/feedback">{t["feedback"]}</a><a href="{GITHUB}/issues">{t["bugs"]}</a><a href="{pre}/privacy">{t["privacy"]}</a><a href="{pre}/acknowledgements">{t["ack"]}</a></div>
 <div class="col"><h4>{t["source"]}</h4><a href="{GITHUB}">GitHub</a><a href="{GITHUB}/blob/main/LICENSE">{t["license"]}</a><a href="https://x.com/tdinh_me">@tdinh_me</a></div>
 </div></footer>"""
@@ -58,7 +58,7 @@ HEAD = """<!doctype html><html lang="{lang}"><head><meta charset="utf-8">
 <title>{title}</title>
 <meta name="description" content="{description}">
 <link rel="icon" href="/assets/icon.png"><link rel="apple-touch-icon" href="/assets/icon.png">
-<meta property="og:site_name" content="Vikey - Gõ tiếng Việt"><meta name="application-name" content="Vikey - Gõ tiếng Việt"><meta property="og:title" content="{title}"><meta property="og:description" content="{description}">
+<meta property="og:site_name" content="LightKey - Gõ tiếng Việt"><meta name="application-name" content="LightKey - Gõ tiếng Việt"><meta property="og:title" content="{title}"><meta property="og:description" content="{description}">
 <meta property="og:image" content="{site}/assets/og.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:type" content="website"><meta property="og:url" content="{site}{path}">
 <meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="{site}/assets/og.png">
 {canonical}
@@ -115,7 +115,7 @@ def platform_cards(lang, dl):
             btn = f'<a class="btn ghost dl" href="#{p}" data-notify="{p}">{t["notify"]}</a>'
             badge = f'<span class="badge">{t["soon"]}</span>'
             btn += '<span class="alt none" aria-hidden="true">.</span>'
-        shot = f'<img class="pshot zoom" src="/assets/shots/dl-{p}.webp" width="1200" height="900" alt="Vikey {"trên" if lang == "vi" else "on"} {PNAME[p]}" loading="lazy">'
+        shot = f'<img class="pshot zoom" src="/assets/shots/dl-{p}.webp" width="1200" height="900" alt="LightKey {"trên" if lang == "vi" else "on"} {PNAME[p]}" loading="lazy">'
         out.append(f'<section class="pcard{"" if d else " pending"}" id="{p}" data-os="{p}">{shot}{badge}{os_icon(p, "picon")}'
                    f'<h2>{PNAME[p]}</h2><p>{PREQ[lang][p]}</p>{btn}</section>')
     return '<div class="pgrid">' + "".join(out) + "</div>"
@@ -150,7 +150,7 @@ def build():
         canonical = '<meta name="robots" content="noindex">' if meta.get("noindex") else f'<link rel="canonical" href="{SITE}{path}">'
         alternates = f'<link rel="alternate" hreflang="vi" href="{SITE}{vi_path}"><link rel="alternate" hreflang="en" href="{SITE}{en_path}"><link rel="alternate" hreflang="x-default" href="{SITE}{vi_path}">'
         one = meta.get("layout") == "one"
-        page = HEAD.format(lang=lang, title=meta.get("title", "Vikey"), description=meta.get("description", ""), site=SITE, path=path, ver=ver,
+        page = HEAD.format(lang=lang, title=meta.get("title", "LightKey"), description=meta.get("description", ""), site=SITE, path=path, ver=ver,
                            canonical=canonical, alternates=alternates, bodyclass=' class="one-page"' if one else "")
         dl = downloads(rel)
         body = body.replace("<!-- PLATFORMS -->", platform_cards(lang, dl)).replace("<!-- PLATFORM_ROW -->", platform_row(lang, pre, dl))

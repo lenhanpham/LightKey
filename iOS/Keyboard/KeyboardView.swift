@@ -1,6 +1,6 @@
 import UIKit
 
-/// Debug readout (Vikey app › Hiện thông số bàn phím): what one key press costs on a real device.
+/// Debug readout (LightKey app › Hiện thông số bàn phím): what one key press costs on a real device.
 enum Diag {
     static var on = false
     static var touchStart: CFTimeInterval = 0
@@ -153,7 +153,7 @@ final class KeyboardView: UIView {
     static var langStyle = 1   // Tony picked the pill (A); the bottom row is the fallback when the strip is off
     private var langTop: Bool { Self.langStyle > 0 && Self.barOn && Self.searchTop == nil && layer_ != .numpad }
     private var langTopWidth: CGFloat { [0, 50, 96, 70][min(Self.langStyle, 3)] }
-    /// The corner element: VI/EN switch and Vikey mark in one (LangMark.swift, Tony picked design A). Off = the plain
+    /// The corner element: VI/EN switch and LightKey mark in one (LangMark.swift, Tony picked design A). Off = the plain
     /// pill and the strip's brand on the right (kept for the render tests of the old proposals).
     static var markOn = true
     let mark = LangMarkView()
@@ -363,9 +363,9 @@ final class KeyboardView: UIView {
         diagLabel.isHidden = diagnostics == nil
         addSubview(bar)
         bar.onPick = { [unowned self] i in self.delegate?.keyboard(self, pickSuggestion: i) }
-        bar.onBrand = { [unowned self] in self.openVikeyApp() }
+        bar.onBrand = { [unowned self] in self.openLightKeyApp() }
         // A nudge's button opens the app where it acts: the App Store's review page.
-        bar.onNudge = { [unowned self] k in self.onNudge?(k, true); self.bar.hideNudge(); self.openVikeyApp(k.rawValue) }
+        bar.onNudge = { [unowned self] k in self.onNudge?(k, true); self.bar.hideNudge(); self.openLightKeyApp(k.rawValue) }
         bar.onNudgeClosed = { [unowned self] k in self.onNudge?(k, false) }
         addSubview(mark)
         addSubview(moreButton)
@@ -1268,9 +1268,9 @@ final class SuggestionBar: UIView {
         markIcon.layer.cornerCurve = .continuous
         markIcon.layer.masksToBounds = true
         mark.addSubview(markIcon); mark.addSubview(markText)
-        mark.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(tapBrand)))   // opens the Vikey app (Tony)
+        mark.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(tapBrand)))   // opens the LightKey app (Tony)
         mark.isAccessibilityElement = true
-        mark.accessibilityLabel = "Vikey"
+        mark.accessibilityLabel = "LightKey"
         mark.accessibilityTraits = .button
         addSubview(mark)
         for i in 0..<3 {
@@ -1323,8 +1323,8 @@ final class SuggestionBar: UIView {
         let fg: UIColor = dark ? .white : .black
         let indigo: UIColor = dark ? UIColor(red: 0.549, green: 0.529, blue: 1, alpha: 1) : UIColor(red: 0.310, green: 0.275, blue: 0.898, alpha: 1)
         markIcon.backgroundColor = UIColor(red: 0.310, green: 0.275, blue: 0.898, alpha: 1)   // the app icon's indigo in both modes
-        let word = NSMutableAttributedString(string: "Vi", attributes: [.font: UIFont.systemFont(ofSize: 15, weight: .bold), .foregroundColor: fg])
-        word.append(NSAttributedString(string: "key", attributes: [.font: UIFont.systemFont(ofSize: 15, weight: .bold), .foregroundColor: indigo]))
+        let word = NSMutableAttributedString(string: "Light", attributes: [.font: UIFont.systemFont(ofSize: 15, weight: .bold), .foregroundColor: fg])
+        word.append(NSAttributedString(string: "Key", attributes: [.font: UIFont.systemFont(ofSize: 15, weight: .bold), .foregroundColor: indigo]))
         markText.attributedText = word
         mark.isHidden = !items.isEmpty || !showsBrand || nudge != nil   // only on an empty strip
         nudgeView.dark = dark
@@ -1374,10 +1374,10 @@ final class SuggestionBar: UIView {
 }
 
 extension KeyboardView {
-    /// Opens the Vikey app (vikey://). A keyboard can't call UIApplication.shared, so this walks the responder chain
+    /// Opens the LightKey app (lightkey://). A keyboard can't call UIApplication.shared, so this walks the responder chain
     /// to the host's UIApplication and calls open(_:options:completionHandler:) on it by selector.
-    func openVikeyApp(_ path: String = "") {
-        guard let url = URL(string: "vikey://\(path)") else { return }
+    func openLightKeyApp(_ path: String = "") {
+        guard let url = URL(string: "lightkey://\(path)") else { return }
         let sel = NSSelectorFromString("openURL:options:completionHandler:")
         var r: UIResponder? = self
         while let next = r {

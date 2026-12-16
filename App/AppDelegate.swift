@@ -7,11 +7,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // before anything else: no event tap, no windows, no focus taken (it runs while others use the Mac)
         if let dir = UserDefaults.standard.string(forKey: "emojiSelfTest") { EmojiSelfTest.run(dir: dir); return }
         if let dir = UserDefaults.standard.string(forKey: "renderMainWindow") { MainWindowProposals.run(dir: dir); return }
-        if UserDefaults.standard.bool(forKey: "crashSelfTest") { fatalError("Vikey crash self-test") }   // -crashSelfTest YES
+        if UserDefaults.standard.bool(forKey: "crashSelfTest") { fatalError("LightKey crash self-test") }   // -crashSelfTest YES
         #endif
         Migration.fromOpenKeyIfNeeded()
-        // people who already use Vikey (permission granted) don't get the first-run guide on update
-        if UserDefaults.standard.object(forKey: OnboardingView.doneKey) == nil && VikeyCore.isAccessibilityTrusted() {
+        // people who already use LightKey (permission granted) don't get the first-run guide on update
+        if UserDefaults.standard.object(forKey: OnboardingView.doneKey) == nil && LightKeyCore.isAccessibilityTrusted() {
             UserDefaults.standard.set(true, forKey: OnboardingView.doneKey)
         }
         AppState.shared.startIfPossible()
@@ -35,27 +35,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         let ws = NSWorkspace.shared.notificationCenter
         ws.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { _ in
-            VikeyCore.frontmostAppChanged()
+            LightKeyCore.frontmostAppChanged()
             MainActor.assumeIsolated { AppState.shared.frontAppChanged() }   // queue: .main
         }
         ws.addObserver(forName: NSWorkspace.activeSpaceDidChangeNotification, object: nil, queue: .main) { _ in
-            VikeyCore.activeSpaceChanged()
+            LightKeyCore.activeSpaceChanged()
         }
         ws.addObserver(forName: NSWorkspace.willSleepNotification, object: nil, queue: .main) { _ in
-            VikeyCore.stop()
+            LightKeyCore.stop()
         }
         ws.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { _ in
             MainActor.assumeIsolated { AppState.shared.startIfPossible() }   // queue: .main
         }
     }
 
-    /// Opening Vikey again while it runs (Finder, Spotlight, Dock) shows the main window.
+    /// Opening LightKey again while it runs (Finder, Spotlight, Dock) shows the main window.
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         if AppState.shared.needsOnboarding { OnboardingWindow.show() } else { Windows.main.show() }
         return false
     }
 
     func applicationWillTerminate(_ notification: Notification) {
-        VikeyCore.flushTypingLog()
+        LightKeyCore.flushTypingLog()
     }
 }

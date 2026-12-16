@@ -1,4 +1,4 @@
-package app.vikey.ime
+package app.lightkey.ime
 
 import android.content.Context
 import android.content.res.Configuration
@@ -15,7 +15,7 @@ import android.os.SystemClock
 import android.view.MotionEvent
 import android.view.View
 import androidx.core.content.ContextCompat
-import app.vikey.R
+import app.lightkey.R
 import kotlin.math.hypot
 import kotlin.math.max
 

@@ -16,7 +16,7 @@ final class DictationService: ObservableObject {
     @Published private(set) var state = Dictation.State()
     @Published private(set) var armed = false
     @Published private(set) var armedUntil = Date.distantPast
-    /// The keyboard opened the app for this (vikey://dictate): the listening screen shows.
+    /// The keyboard opened the app for this (lightkey://dictate): the listening screen shows.
     @Published var showScreen = false
     @Published private(set) var micDenied = false
 
@@ -54,7 +54,7 @@ final class DictationService: ObservableObject {
         let f = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("openai_key.txt")
         if let k = try? String(contentsOf: f, encoding: .utf8) { OpenAIKey.save(k.replacingOccurrences(of: "OPENAI_API_KEY=", with: "")); try? FileManager.default.removeItem(at: f) }
         if ProcessInfo.processInfo.arguments.contains("-EnableDictation") { VKSettings.defaults.set(true, forKey: VKSettings.Key.dictation) }
-        darwin.observe("com.devuap.vikey.test.close") { [weak self] in MainActor.assumeIsolated { self?.showScreen = false } }
+        darwin.observe("com.devuap.lightkey.test.close") { [weak self] in MainActor.assumeIsolated { self?.showScreen = false } }
         #endif
         // (Darwin notifications come on the main thread)
         darwin.observe(Dictation.ping) { [weak self] in MainActor.assumeIsolated {
@@ -62,7 +62,7 @@ final class DictationService: ObservableObject {
             Dictation.post(Dictation.pong)
         } }
         darwin.observe(Dictation.start) { [weak self] in MainActor.assumeIsolated {
-            guard let self, Dictation.takeRequest() else { return }   // any app can post this: only Vikey's keyboard writes the request
+            guard let self, Dictation.takeRequest() else { return }   // any app can post this: only LightKey's keyboard writes the request
             self.lastKeyboard = Date(); self.start()
         } }
         darwin.observe(Dictation.stop) { [weak self] in MainActor.assumeIsolated { self?.stop() } }
@@ -80,7 +80,7 @@ final class DictationService: ObservableObject {
 
     // MARK: the keyboard opened the app
 
-    /// vikey://dictate: start listening right away (the user tapped the keyboard's mic to talk). Only with Voice on and
+    /// lightkey://dictate: start listening right away (the user tapped the keyboard's mic to talk). Only with Voice on and
     /// a fresh request from the keyboard: anyone can open the link.
     func openedFromKeyboard() {
         guard enabled, Dictation.takeRequest() else { return }
@@ -125,7 +125,7 @@ final class DictationService: ObservableObject {
         try s.setActive(true)
         do {
             let input = engine.inputNode, format = input.outputFormat(forBus: 0)
-            guard format.sampleRate > 0, format.channelCount > 0 else { throw NSError(domain: "Vikey", code: 1) }
+            guard format.sampleRate > 0, format.channelCount > 0 else { throw NSError(domain: "LightKey", code: 1) }
             tap.prepare(from: format)
             input.removeTap(onBus: 0)
             input.installTap(onBus: 0, bufferSize: AVAudioFrameCount(format.sampleRate / 10), format: format) { [tap] buffer, _ in tap.process(buffer) }

@@ -1,4 +1,4 @@
-// Shared pieces of vikey-settings: hotkey names and the shortcut recorder (same bit layout as the Mac/Windows
+// Shared pieces of lightkey-settings: hotkey names and the shortcut recorder (same bit layout as the Mac/Windows
 // apps: low byte = key code, 0xFE = modifiers only, 0x100 Ctrl, 0x200 Alt, 0x400 Super, 0x800 Shift, 0x8000 sound),
 // the (?) tip next to a setting's title, and the window entry points.
 #pragma once
@@ -6,11 +6,11 @@
 #include <string>
 #include <functional>
 #include "../ibus/Prefs.h"
-#ifndef VIKEY_VERSION
-#define VIKEY_VERSION "0.0.0"
+#ifndef LIGHTKEY_VERSION
+#define LIGHTKEY_VERSION "0.0.0"
 #endif
-#ifndef VIKEY_DATADIR
-#define VIKEY_DATADIR "/usr/share/vikey"
+#ifndef LIGHTKEY_DATADIR
+#define LIGHTKEY_DATADIR "/usr/share/lightkey"
 #endif
 namespace ui {
 int currentHotkey();                            // the Vietnamese/English switch, default Alt+Z
@@ -26,13 +26,13 @@ GtkWidget* recorderNew(std::function<int()> get, std::function<void(int)> set, b
 void recorderRefresh(GtkWidget* recorder);
 /// A setting's title with a (?) that shows the tip (hover: tooltip, click: popover), like the Mac's Tip view.
 GtkWidget* tipTitle(const char* title, const char* tip);
-/// "Vi" + "key" in brand indigo, bold.
+/// "Light" + "Key" in brand indigo, bold.
 GtkWidget* wordmark(int px);
 void openUri(const char* uri);
 void loadCss();
 }
 bool usesIBusPreferences();
-int vikeyInInputSources();   // -1 when the desktop's setting is unavailable
+int lightkeyInInputSources();   // -1 when the desktop's setting is unavailable
 void buildMain(GtkApplication* app);
 void buildGuide(GtkApplication* app, bool thenMain);
 void buildEmoji(GtkApplication* app);

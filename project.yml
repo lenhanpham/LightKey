@@ -1,4 +1,4 @@
-name: Vikey
+name: LightKey
 options:
   bundleIdPrefix: com.devuap
   deploymentTarget:
@@ -17,7 +17,7 @@ packages:
     url: https://github.com/sparkle-project/Sparkle
     exactVersion: 2.10.1
 targets:
-  Vikey:
+  LightKey:
     type: application
     platform: macOS
     dependencies:
@@ -32,13 +32,13 @@ targets:
           - "platforms/linux.h"
     settings:
       base:
-        PRODUCT_NAME: Vikey
-        PRODUCT_BUNDLE_IDENTIFIER: com.devuap.vikey
+        PRODUCT_NAME: LightKey
+        PRODUCT_BUNDLE_IDENTIFIER: com.devuap.lightkey
         INFOPLIST_FILE: App/Info.plist
-        CODE_SIGN_ENTITLEMENTS: App/Vikey.entitlements
+        CODE_SIGN_ENTITLEMENTS: App/LightKey.entitlements
         CODE_SIGN_STYLE: Manual
         ENABLE_HARDENED_RUNTIME: YES
-        SWIFT_OBJC_BRIDGING_HEADER: App/Core/Vikey-Bridging-Header.h
+        SWIFT_OBJC_BRIDGING_HEADER: App/Core/LightKey-Bridging-Header.h
         HEADER_SEARCH_PATHS: ["$(SRCROOT)/Engine", "$(SRCROOT)/Engine/platforms"]
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         COMBINE_HIDPI_IMAGES: YES

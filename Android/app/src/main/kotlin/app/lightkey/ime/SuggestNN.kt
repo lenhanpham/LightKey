@@ -1,11 +1,11 @@
-package app.vikey.ime
+package app.lightkey.ime
 
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.FloatBuffer
 
 /**
- * The next-word network (Tools/suggest/pack_nn.py, trained by vikey-data lm_en/train_nn.py): an LSTM over the words
+ * The next-word network (Tools/suggest/pack_nn.py, trained by lightkey-data lm_en/train_nn.py): an LSTM over the words
  * before the cursor. SuggestLM blends its guess with the word counts, which see only two words back. The weights are
  * float32 in a memory-mapped file that the native code (suggest_nn.cpp) reads in place (clean pages, not the keyboard's
  * memory). The state is kept between calls, so a new word costs one LSTM step and one pass over the output layer.
@@ -74,7 +74,7 @@ class SuggestNN(data: ByteBuffer?, private val words: SuggestLM) {
         lastToken = t
     }
 
-    /** The tokens of `text` as the network was trained on them (vikey-data lm_en/dump_tokens.py): words, 1 after
+    /** The tokens of `text` as the network was trained on them (lightkey-data lm_en/dump_tokens.py): words, 1 after
      *  . ! ? or a new line, 2 after , ; :, 3 for anything else that breaks a run of words; repeats of 1 and 3 merged,
      *  a quote or bracket opening a sentence skipped. `last` is the token before the text. Letters by code point (a
      *  combining mark stays with its letter, as in a Swift Character). */
@@ -186,8 +186,8 @@ class SuggestNN(data: ByteBuffer?, private val words: SuggestLM) {
 
     companion object {
         private const val WINDOW = 32   // tokens read when starting over
-        /** libvikey.so (suggest_nn.cpp) on the device; absent in JVM unit tests, where Kernel runs instead. */
-        val nativeLoaded: Boolean = try { System.loadLibrary("vikey"); true } catch (_: Throwable) { false }
+        /** liblightkey.so (suggest_nn.cpp) on the device; absent in JVM unit tests, where Kernel runs instead. */
+        val nativeLoaded: Boolean = try { System.loadLibrary("lightkey"); true } catch (_: Throwable) { false }
     }
 }
 

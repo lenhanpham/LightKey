@@ -1,4 +1,4 @@
-package app.vikey.ime
+package app.lightkey.ime
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull

@@ -1,4 +1,4 @@
-package app.vikey.ime
+package app.lightkey.ime
 
 import android.content.Context
 import android.content.res.Resources
@@ -15,7 +15,7 @@ import android.view.View
 import android.view.ViewConfiguration
 import android.widget.OverScroller
 import androidx.core.content.ContextCompat
-import app.vikey.R
+import app.lightkey.R
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.floor

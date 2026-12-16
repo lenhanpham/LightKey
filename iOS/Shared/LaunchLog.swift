@@ -1,8 +1,8 @@
 import Foundation
 
-/// The keyboard's launch log (D71): when each keyboard process started (S, Keyboard/LaunchMark.m), and when Vikey's
+/// The keyboard's launch log (D71): when each keyboard process started (S, Keyboard/LaunchMark.m), and when LightKey's
 /// controller loaded (C), showed (O) and closed (X). iOS sometimes kills a new keyboard process inside its own launch
-/// code, before any Vikey code runs (D70): that process's lines stop at its S line. No typed text, only times,
+/// code, before any LightKey code runs (D70): that process's lines stop at its S line. No typed text, only times,
 /// counts and memory. The keyboard writes into its own Caches (allowed without Full Access) and, with Full Access,
 /// moves the lines into the app group, where the app's hidden menu reads and shares them.
 ///
@@ -37,7 +37,7 @@ enum LaunchLog {
     /// How the keyboard processes in a log ended. One still running isn't judged.
     struct Summary: Equatable {
         var openings = 0
-        /// Processes that stopped at S (iOS's launch), at C (while Vikey loaded) and at O (while the keyboard was up):
+        /// Processes that stopped at S (iOS's launch), at C (while LightKey loaded) and at O (while the keyboard was up):
         /// the time of each one's last line. It stopped after that; the log can't tell how long after.
         var diedAtLaunch: [String] = [], diedLoading: [String] = [], diedShown: [String] = []
         /// Of those, the one written last (by the log's order, not by comparing local times).

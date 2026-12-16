@@ -220,7 +220,7 @@ final class KeyboardPerformanceTests: XCTestCase {
     }
 
     // MARK: opening the keyboard
-    // iOS shows its own keyboard instead when Vikey is slow to come up (Tony, builds 57-59: the suggestion models were
+    // iOS shows its own keyboard instead when LightKey is slow to come up (Tony, builds 57-59: the suggestion models were
     // read while it opened, slow when they weren't in memory). Opening must read none of the bundle's model files,
     // and stay within a time budget.
 
@@ -353,7 +353,7 @@ final class KeyboardPerformanceTests: XCTestCase {
     /// Shared CI machines differ a lot in speed (the same code measured 297 to 2782 µs per key there, and 973 at
     /// best of 5): the best of a few runs drops noise (it only ever adds time), and on CI the limit only catches a
     /// gross slowdown. The real lock is the local limit, run on the dev Mac before every ship.
-    private static let onCI = ProcessInfo.processInfo.environment["VIKEY_CI"] != nil
+    private static let onCI = ProcessInfo.processInfo.environment["LIGHTKEY_CI"] != nil
     private static func limit(_ us: Double) -> Double { onCI ? us * 10 : us }
     private func bestOf(_ runs: Int, _ measure: () -> Double) -> Double { (0..<runs).map { _ in measure() }.min()! }
 

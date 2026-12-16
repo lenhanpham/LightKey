@@ -1,4 +1,4 @@
-package app.vikey.ui
+package app.lightkey.ui
 
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Image
@@ -34,12 +34,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
-import app.vikey.KeyboardStatus
-import app.vikey.R
+import app.lightkey.KeyboardStatus
+import app.lightkey.R
 import kotlinx.coroutines.launch
 import kotlin.math.sin
 
-/** Three steps: what Vikey does, enable the keyboard in Settings, try it. Port of iOS/App/OnboardingView.swift. */
+/** Three steps: what LightKey does, enable the keyboard in Settings, try it. Port of iOS/App/OnboardingView.swift. */
 @Composable
 fun OnboardingScreen(done: () -> Unit) {
     val ctx = LocalContext.current

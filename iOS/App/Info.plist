@@ -5,7 +5,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
-	<string>Vikey</string>
+	<string>LightKey</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -27,10 +27,10 @@
 	<array>
 		<dict>
 			<key>CFBundleURLName</key>
-			<string>com.devuap.vikey.ios</string>
+			<string>com.devuap.lightkey.ios</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
-				<string>vikey</string>
+				<string>lightkey</string>
 			</array>
 		</dict>
 	</array>
@@ -39,7 +39,7 @@
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Vikey listens when you tap the mic on the Vikey keyboard and turns your speech into text with OpenAI.</string>
+	<string>LightKey listens when you tap the mic on the LightKey keyboard and turns your speech into text with OpenAI.</string>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>audio</string>

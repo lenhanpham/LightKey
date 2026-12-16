@@ -3,9 +3,9 @@
 #include "Engine.h"
 
 extern "C" {
-    void VikeyInit();
+    void LightKeyInit();
     void RequestNewSession();
-    CGEventRef VikeyEventCallback(CGEventTapProxy, CGEventType, CGEventRef, void*);
+    CGEventRef LightKeyEventCallback(CGEventTapProxy, CGEventType, CGEventRef, void*);
 }
 
 extern int vPerformLayoutCompat;
@@ -66,7 +66,7 @@ static void typeKey(CGKeyCode key, NSString* text) {
     CGEventSourceRef source = CGEventSourceCreate(kCGEventSourceStateHIDSystemState);
     CGEventRef event = CGEventCreateKeyboardEvent(source, key, true);
     CGEventSetFlags(event, 0);
-    if (VikeyEventCallback(nullptr, kCGEventKeyDown, event, nullptr)) insertText(text);
+    if (LightKeyEventCallback(nullptr, kCGEventKeyDown, event, nullptr)) insertText(text);
     CFRelease(event);
     CFRelease(source);
 }
@@ -116,7 +116,7 @@ int main() {
         method_setImplementation(running, imp_implementationWithBlock(^NSArray*(id cls, NSString* bundleIdentifier) {
             return [bundleIdentifier isEqualToString:spotlightApp.bundleIdentifier] ? @[spotlightApp] : @[];
         }));
-        VikeyInit();
+        LightKeyInit();
         vLanguage = 1;
         vTelexStyle = 0;
         vPerformLayoutCompat = 0;

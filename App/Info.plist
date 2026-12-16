@@ -5,7 +5,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>vi</string>
 	<key>CFBundleDisplayName</key>
-	<string>Vikey</string>
+	<string>LightKey</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -27,7 +27,7 @@
 	<key>LSUIElement</key>
 	<true/>
 	<key>NSAppleEventsUsageDescription</key>
-	<string>Vikey đọc địa chỉ tab đang mở để nhớ tiếng Anh hay tiếng Việt cho từng trang web. Địa chỉ chỉ dùng trên máy bạn.</string>
+	<string>LightKey đọc địa chỉ tab đang mở để nhớ tiếng Anh hay tiếng Việt cho từng trang web. Địa chỉ chỉ dùng trên máy bạn.</string>
 	<key>NSHumanReadableCopyright</key>
 	<string>© 2026 Tony Dinh</string>
 	<key>SUAutomaticallyUpdate</key>
@@ -35,7 +35,7 @@
 	<key>SUEnableAutomaticChecks</key>
 	<true/>
 	<key>SUFeedURL</key>
-	<string>https://vikey.app/appcast.xml</string>
+	<string>https://lightkey.app/appcast.xml</string>
 	<key>SUPublicEDKey</key>
 	<string>HieG7HYkZUv8/R1Ve/+QdvpSUw4nL39th5T9FDnsh5U=</string>
 	<key>SUScheduledCheckInterval</key>

@@ -1,15 +1,15 @@
 import XCTest
 import UIKit
 
-/// Which key a touch types, Vikey against Apple (Tools/suggest/tapsample.py + AppleRefUITests.testTapMap on Apple's
+/// Which key a touch types, LightKey against Apple (Tools/suggest/tapsample.py + AppleRefUITests.testTapMap on Apple's
 /// keyboard). Runs only with TAP_POINTS (the points: [id, text before the cursor, x, y] in the AppleRef window) and
-/// TAP_APPLE (Apple's run: TAP lines). Prints `TAPAREA\t{"id", "vikey", "apple"}` per point, then the share where
+/// TAP_APPLE (Apple's run: TAP lines). Prints `TAPAREA\t{"id", "lightkey", "apple"}` per point, then the share where
 /// they agree, per context and in all.
 ///
 /// The text before the word goes in as the field's text; a word half typed ("I want to th") is typed key by key, as
-/// a person would have. Vikey's keys line up with Apple's on screen (the same rows, iOS 26), so a window point maps to
-/// the keyboard by one vertical shift: Vikey's top letter row centred at window y 612 reproduces the live keyboard
-/// (testTapMap with Vikey on) at 99.2% of points.
+/// a person would have. LightKey's keys line up with Apple's on screen (the same rows, iOS 26), so a window point maps to
+/// the keyboard by one vertical shift: LightKey's top letter row centred at window y 612 reproduces the live keyboard
+/// (testTapMap with LightKey on) at 99.2% of points.
 final class TapAreaBenchTests: XCTestCase {
     private let sender = KeyboardView()
 
@@ -50,7 +50,7 @@ final class TapAreaBenchTests: XCTestCase {
             for p in byContext[text]! {
                 guard let a = apple[p.id] else { continue }
                 let v = Self.name(kv.key(at: CGPoint(x: p.x, y: p.y - shift))?.kind)
-                let line = try JSONSerialization.data(withJSONObject: ["id": p.id, "text": text, "x": p.x, "y": p.y, "vikey": v, "apple": a])
+                let line = try JSONSerialization.data(withJSONObject: ["id": p.id, "text": text, "x": p.x, "y": p.y, "lightkey": v, "apple": a])
                 print("TAPAREA\t" + String(decoding: line, as: UTF8.self))
                 n += 1; if v == a { s += 1 }
             }

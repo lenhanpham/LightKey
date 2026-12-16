@@ -1,8 +1,8 @@
 [Desktop Entry]
 Type=Application
-Name=Vikey
+Name=LightKey
 Comment=Gõ tiếng Việt, tự chuyển Anh/Việt
-Exec=vikey-settings
-Icon=vikey
+Exec=lightkey-settings
+Icon=lightkey
 Categories=Utility;Settings;
 Keywords=vietnamese;telex;input;

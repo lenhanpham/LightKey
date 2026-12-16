@@ -1,10 +1,10 @@
 import AppKit
 import Carbon
 
-/// Keyboards (macOS input sources) the user has added to Vikey's "Nâng cao" tab, each with a switch: does Vikey type
-/// Vietnamese on it. A keyboard that isn't in the list is left to Vikey's own guess
-/// (VikeyCore.inputSourceIsIgnoredByDefault: Japanese, Chinese... keyboards are ignored, Latin ones are used).
-/// The list is a UserDefaults dictionary (PrefKey.keyboardOverrides: input source id -> 1 / 0) that VikeyCore.mm reads
+/// Keyboards (macOS input sources) the user has added to LightKey's "Nâng cao" tab, each with a switch: does LightKey type
+/// Vietnamese on it. A keyboard that isn't in the list is left to LightKey's own guess
+/// (LightKeyCore.inputSourceIsIgnoredByDefault: Japanese, Chinese... keyboards are ignored, Latin ones are used).
+/// The list is a UserDefaults dictionary (PrefKey.keyboardOverrides: input source id -> 1 / 0) that LightKeyCore.mm reads
 /// in VKUpdateLayoutCompat.
 enum KeyboardLayouts {
     struct Source: Identifiable {
@@ -35,13 +35,13 @@ enum KeyboardLayouts {
         .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
     }
 
-    /// The saved list: input source id -> 1 (Vikey types) / 0 (Vikey stays out).
+    /// The saved list: input source id -> 1 (LightKey types) / 0 (LightKey stays out).
     static var overrides: [String: Int] {
         (UserDefaults.standard.dictionary(forKey: PrefKey.keyboardOverrides) as? [String: Int]) ?? [:]
     }
 
-    /// Does Vikey type on a keyboard when the user hasn't chosen: Vikey's own guess.
-    static func defaultOn(_ id: String) -> Bool { !VikeyCore.inputSourceIsIgnored(byDefault: id) }
+    /// Does LightKey type on a keyboard when the user hasn't chosen: LightKey's own guess.
+    static func defaultOn(_ id: String) -> Bool { !LightKeyCore.inputSourceIsIgnored(byDefault: id) }
 
     static func set(_ id: String, on: Bool) {
         var m = overrides
@@ -49,7 +49,7 @@ enum KeyboardLayouts {
         save(m)
     }
 
-    /// Adds a keyboard with Vikey's guess as its first state.
+    /// Adds a keyboard with LightKey's guess as its first state.
     static func add(_ id: String) {
         guard overrides[id] == nil else { return }
         set(id, on: defaultOn(id))

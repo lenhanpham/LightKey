@@ -1,4 +1,4 @@
-// Apps Vikey stays out of (App/Model/ExcludedApps.swift): while one is in front every key passes through untouched (no
+// Apps LightKey stays out of (App/Model/ExcludedApps.swift): while one is in front every key passes through untouched (no
 // Vietnamese typing, no auto switch). Meant for remote-control apps, where the keys go to another machine with its own
 // keyboard. The switch hotkey still works there.
 // The list is the "ExcludedApps" setting: entries separated by '|' (a character no file name has), each an exe name
@@ -9,7 +9,7 @@
 #include <string>
 #include <vector>
 
-namespace vikey { namespace excluded {
+namespace lightkey { namespace excluded {
 
 /// Remote desktop / remote control clients. Edit freely in the main window: the user's list replaces this one.
 const std::vector<std::wstring>& defaults();
@@ -36,7 +36,7 @@ void refreshInstalled();
 std::wstring displayName(const std::wstring& path);
 
 struct RunningApp { std::wstring path, name; };
-/// Apps with a window open now (not Vikey, not ones already listed), sorted by name: "Thêm ứng dụng". Reads their
+/// Apps with a window open now (not LightKey, not ones already listed), sorted by name: "Thêm ứng dụng". Reads their
 /// names (displayName): never on the hook thread.
 std::vector<RunningApp> runningApps();
 

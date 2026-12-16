@@ -1,43 +1,43 @@
 {
 "version": "1.0.34",
-"download_url": "/downloads/Vikey-1.0.34.dmg",
+"download_url": "/downloads/LightKey-1.0.34.dmg",
 "sha256": "cc4a8a15b6b05af56d50002979740c775ce87627f92754027d48a715cf9f08af",
 "linux": {
 "version": "1.0.31",
 "pacman_arm64": {
-"download_url": "/downloads/vikey-1.0.31-1-aarch64.pkg.tar.zst",
+"download_url": "/downloads/lightkey-1.0.31-1-aarch64.pkg.tar.zst",
 "sha256": "1a73e372efb19183327d388bcc53a2c631a9a7cac72e9983bb5d12e7f2c246bf"
 },
 "pacman_x64": {
-"download_url": "/downloads/vikey-1.0.31-1-x86_64.pkg.tar.zst",
+"download_url": "/downloads/lightkey-1.0.31-1-x86_64.pkg.tar.zst",
 "sha256": "47e8fdd477563b60bc7b48695e66904b1c6bcf8ccbfd385ffaa8c2b67bc84c19"
 },
 "rpm_arm64": {
-"download_url": "/downloads/vikey-1.0.31-1.aarch64.rpm",
+"download_url": "/downloads/lightkey-1.0.31-1.aarch64.rpm",
 "sha256": "a83c218071203b39e42d53fffdfe8001ea7ea586e57434e3341ef0d7b2dceda6"
 },
 "rpm_x64": {
-"download_url": "/downloads/vikey-1.0.31-1.x86_64.rpm",
+"download_url": "/downloads/lightkey-1.0.31-1.x86_64.rpm",
 "sha256": "40d6a75652a3e36c386f91fb609fabbad31f1643d897944d4c7e140717b9b9e8"
 },
 "deb_x64": {
-"download_url": "/downloads/vikey_1.0.31_amd64.deb",
+"download_url": "/downloads/lightkey_1.0.31_amd64.deb",
 "sha256": "d7faa07f92cac421a2bb17f90b2a0b48b7abd5bbbca9df4b811617de7a30d251"
 },
 "deb_arm64": {
-"download_url": "/downloads/vikey_1.0.31_arm64.deb",
+"download_url": "/downloads/lightkey_1.0.31_arm64.deb",
 "sha256": "f31848f4fc247b1f2c9000be1579a8fe0df5a46b80b3d03435437de1860dd20e"
 }
 },
 "windows": {
 "x64": {
-"download_url": "/downloads/Vikey-1.0.31-x64-Setup.exe",
-"portable_url": "/downloads/Vikey-1.0.31-x64-portable.zip",
+"download_url": "/downloads/LightKey-1.0.31-x64-Setup.exe",
+"portable_url": "/downloads/LightKey-1.0.31-x64-portable.zip",
 "sha256": "a03a5864231f1b499e6802565f22a42ab7cd25a0c9d83f39b32d97989124768d"
 },
 "arm64": {
-"download_url": "/downloads/Vikey-1.0.31-arm64-Setup.exe",
-"portable_url": "/downloads/Vikey-1.0.31-arm64-portable.zip",
+"download_url": "/downloads/LightKey-1.0.31-arm64-Setup.exe",
+"portable_url": "/downloads/LightKey-1.0.31-arm64-portable.zip",
 "sha256": "4fa5b3b7e47d4a2316d4dec812dba282f9a3a597dc79ecbeedfb84c6a543d8f8"
 },
 "version": "1.0.31"
@@ -47,7 +47,7 @@
 },
 "android": {
 "version": "1.0.31",
-"download_url": "/downloads/Vikey-1.0.31.apk",
+"download_url": "/downloads/LightKey-1.0.31.apk",
 "sha256": "523e25b6e659bab049de94e5792f2a2d75024dacd15aea4bbf4b04c1cd464eb9"
 }
 }

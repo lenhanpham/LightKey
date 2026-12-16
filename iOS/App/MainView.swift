@@ -46,14 +46,14 @@ struct MainView: View {
                 if !added {
                     Section {
                         Button { KeyboardStatus.openSettings() } label: {
-                            Label("Thêm bàn phím Vikey trong Cài đặt", systemImage: "keyboard.badge.ellipsis")
+                            Label("Thêm bàn phím LightKey trong Cài đặt", systemImage: "keyboard.badge.ellipsis")
                         }
                     } footer: {
-                        Text("Cài đặt › Vikey › Bàn phím › bật Vikey.")
+                        Text("Cài đặt › LightKey › Bàn phím › bật LightKey.")
                     }
                 }
                 Section("Thử bàn phím") {
-                    TextField("Chạm vào đây, chọn Vikey bằng 🌐 rồi gõ", text: $sample, axis: .vertical)
+                    TextField("Chạm vào đây, chọn LightKey bằng 🌐 rồi gõ", text: $sample, axis: .vertical)
                         .lineLimit(2...5)
                         .focused($sampleFocused)
                         .onChange(of: sample) { _, t in
@@ -65,10 +65,10 @@ struct MainView: View {
                         }
                 }
                 Section("Tự chuyển") {
-                    Toggle(isOn: $autoSwitch) { Tip("Tự chuyển Anh/Việt", "Gõ một từ tiếng Anh khi đang ở tiếng Việt (hoặc ngược lại), Vikey tự sửa từ đó và chuyển chế độ. Bấm xoá ngay sau đó để hoàn tác.") }
-                    Toggle(isOn: $pause) { Tip("Tạm dừng 5 giây", "Khi bạn tự bấm phím VI/EN, Vikey không tự chuyển trong 5 giây, để giữ đúng lựa chọn của bạn.") }
+                    Toggle(isOn: $autoSwitch) { Tip("Tự chuyển Anh/Việt", "Gõ một từ tiếng Anh khi đang ở tiếng Việt (hoặc ngược lại), LightKey tự sửa từ đó và chuyển chế độ. Bấm xoá ngay sau đó để hoàn tác.") }
+                    Toggle(isOn: $pause) { Tip("Tạm dừng 5 giây", "Khi bạn tự bấm phím VI/EN, LightKey không tự chuyển trong 5 giây, để giữ đúng lựa chọn của bạn.") }
                         .disabled(!autoSwitch)
-                    Toggle(isOn: $webEnglish) { Tip("Tiếng Anh cho web, email", "Trong ô nhập địa chỉ web, email hoặc tìm kiếm web, Vikey bắt đầu bằng tiếng Anh và quay lại ngôn ngữ cũ khi bạn rời ô đó.") }
+                    Toggle(isOn: $webEnglish) { Tip("Tiếng Anh cho web, email", "Trong ô nhập địa chỉ web, email hoặc tìm kiếm web, LightKey bắt đầu bằng tiếng Anh và quay lại ngôn ngữ cũ khi bạn rời ô đó.") }
                 }
                 Section("Gõ tiếng Việt") {
                     Picker(selection: $telexStyle) {
@@ -81,14 +81,14 @@ struct MainView: View {
                         Text("hòa, thúy").tag(false)
                     } label: { Tip("Đặt dấu", "Vị trí dấu thanh với oa, oe, uy: kiểu mới (hoà, thuý) hoặc kiểu cũ (hòa, thúy).") }
                     Toggle(isOn: $spelling) { Tip("Kiểm tra chính tả", "Chỉ bỏ dấu khi từ đang gõ đúng quy tắc chính tả tiếng Việt.") }
-                    Toggle(isOn: $restore) { Tip("Trả lại phím khi sai", "Khi gõ xong một từ sai chính tả tiếng Việt, Vikey trả lại đúng các phím bạn đã gõ.") }
+                    Toggle(isOn: $restore) { Tip("Trả lại phím khi sai", "Khi gõ xong một từ sai chính tả tiếng Việt, LightKey trả lại đúng các phím bạn đã gõ.") }
                         .disabled(!spelling)
                 }
                 Section("Bàn phím") {
                     Toggle(isOn: $suggestions) { Tip("Gợi ý từ", "Hiện các từ gợi ý phía trên bàn phím, cả tiếng Việt lẫn tiếng Anh. Chạm vào một từ để dùng nó.") }
-                    Toggle(isOn: $autoCorrect) { Tip("Tự sửa lỗi gõ", "Khi bạn chạm lệch phím (\"teh\" thay vì \"the\"), Vikey sửa từ đó khi bạn bấm phím cách. Bấm xoá ngay sau đó để giữ lại từ bạn gõ.") }
+                    Toggle(isOn: $autoCorrect) { Tip("Tự sửa lỗi gõ", "Khi bạn chạm lệch phím (\"teh\" thay vì \"the\"), LightKey sửa từ đó khi bạn bấm phím cách. Bấm xoá ngay sau đó để giữ lại từ bạn gõ.") }
                     Toggle(isOn: $autoCap) { Tip("Tự viết hoa", "Chữ đầu tiên của câu được viết hoa, như bàn phím của iPhone.") }
-                    Toggle(isOn: $haptics) { Tip("Rung khi gõ", "Rung nhẹ mỗi khi chạm phím, như bàn phím của iPhone. Cần bật Cho phép Truy cập đầy đủ: Cài đặt › Vikey › Bàn phím. Bàn phím không bao giờ gửi chữ bạn gõ ra khỏi máy.") }
+                    Toggle(isOn: $haptics) { Tip("Rung khi gõ", "Rung nhẹ mỗi khi chạm phím, như bàn phím của iPhone. Cần bật Cho phép Truy cập đầy đủ: Cài đặt › LightKey › Bàn phím. Bàn phím không bao giờ gửi chữ bạn gõ ra khỏi máy.") }
                     if #available(iOS 26, *) {
                         Toggle(isOn: $glassKeys) { Tip("Phím kính", "Các phím trong như kính (Liquid Glass), như các nút của iOS 26. Tắt đi để dùng phím trắng như bàn phím của iPhone.") }
                     }
@@ -104,7 +104,7 @@ struct MainView: View {
                     Button("Xem lại hướng dẫn") { didOnboard = false }
                     NavigationLink("Ghi nhận") { AcknowledgementsView() }
                     Link("Gửi góp ý", destination: Self.feedbackURL)
-                    Link("vikey.app", destination: URL(string: "https://vikey.app")!)
+                    Link("lightkey.app", destination: URL(string: "https://lightkey.app")!)
                     LabeledContent("Phiên bản", value: "\(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "") (\(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? ""))")   // version (build)
                         .contentShape(Rectangle())
                         .onTapGesture {
@@ -112,13 +112,13 @@ struct MainView: View {
                             if versionTaps >= 5 { versionTaps = 0; withAnimation { debugMenu.toggle() } }
                         }
                 } footer: {
-                    Text("Vikey được thiết kế và phát triển bởi Tony Dinh, dựa trên dự án mã nguồn mở OpenKey của Tuyen Mai. Mã nguồn mở theo giấy phép GPL-3.0.")
+                    Text("LightKey được thiết kế và phát triển bởi Tony Dinh, dựa trên dự án mã nguồn mở OpenKey của Tuyen Mai. Mã nguồn mở theo giấy phép GPL-3.0.")
                 }
             }
             // on a wide window (the open iPhone Duo, a phone on its side) the settings keep a readable column
             .contentMargins(formWidth > 640 ? .horizontal : [], (formWidth - 640) / 2, for: .scrollContent)
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { formWidth = $0 }
-            .navigationTitle("Vikey")
+            .navigationTitle("LightKey")
             .toolbar(.hidden, for: .navigationBar)
             .tint(Color.brand)   // one accent color (design/BRAND.md)
         }
@@ -142,18 +142,18 @@ extension MainView {
         Section {
             Toggle(isOn: $diagnostics) { Tip("Hiện thông số", "Phía trên các phím hiện thời gian xử lý mỗi lần chạm, số lần rung và số lần chạm iOS gửi tới, và ghi vào nhật ký. Nhật ký không chứa chữ bạn gõ, chỉ có thời gian và loại phím (chữ, dấu cách, xoá…). Cần Truy cập đầy đủ để bàn phím ghi được nhật ký.") }
             if diagnostics {
-                ShareLink(item: logText.isEmpty ? "(nhật ký trống)" : logText, subject: Text("Vikey keyboard log")) {
+                ShareLink(item: logText.isEmpty ? "(nhật ký trống)" : logText, subject: Text("LightKey keyboard log")) {
                     Label("Gửi nhật ký", systemImage: "square.and.arrow.up")
                 }
                 Button("Xoá nhật ký", role: .destructive) { KBLog.clear(); logText = "" }
-                Text(logText.isEmpty ? LocalizedStringKey("Chưa có gì. Mở bàn phím Vikey và gõ thử.") : LocalizedStringKey("\(logText.split(separator: "\n").count) dòng")).font(.footnote).foregroundStyle(.secondary)
+                Text(logText.isEmpty ? LocalizedStringKey("Chưa có gì. Mở bàn phím LightKey và gõ thử.") : LocalizedStringKey("\(logText.split(separator: "\n").count) dòng")).font(.footnote).foregroundStyle(.secondary)
             }
             launchLogRows
             Button { sendNudge("review") } label: { Label("Hiện lời mời đánh giá", systemImage: "star") }
             Button("Mở bảng đánh giá của Apple") { ReviewPrompt.request() }
             Button("Ẩn menu này", role: .destructive) { withAnimation { debugMenu = false } }
         } header: { Text("Menu ẩn") } footer: {
-            Text(debugSent != nil ? "Mở bàn phím Vikey: lời mời đánh giá hiện sau khi logo chạy xong." : "Chạm 5 lần vào Phiên bản để ẩn hoặc hiện menu này.")
+            Text(debugSent != nil ? "Mở bàn phím LightKey: lời mời đánh giá hiện sau khi logo chạy xong." : "Chạm 5 lần vào Phiên bản để ẩn hoặc hiện menu này.")
         }
     }
 
@@ -163,7 +163,7 @@ extension MainView {
         VStack(alignment: .leading, spacing: 4) {
             Text("Nhật ký khởi động bàn phím")
             if launchText.isEmpty {
-                Text("Chưa có gì. Bật Truy cập đầy đủ cho Vikey rồi mở bàn phím.").font(.footnote).foregroundStyle(.secondary)
+                Text("Chưa có gì. Bật Truy cập đầy đủ cho LightKey rồi mở bàn phím.").font(.footnote).foregroundStyle(.secondary)
             } else {
                 Text("\(s.openings) lần mở · \(s.diedAtLaunch.count) lần iOS dừng lúc khởi động · \(s.diedLoading.count) lần dừng khi đang tải · \(s.diedShown.count) lần dừng khi đang hiện")
                     .font(.footnote).foregroundStyle(.secondary)
@@ -173,7 +173,7 @@ extension MainView {
             }
         }
         if !launchText.isEmpty {
-            ShareLink(item: launchText, subject: Text("Vikey launch log")) {
+            ShareLink(item: launchText, subject: Text("LightKey launch log")) {
                 Label("Gửi nhật ký khởi động", systemImage: "square.and.arrow.up")
             }
         }
@@ -196,11 +196,11 @@ extension MainView {
         .accessibilityLabel("Gửi góp ý")
     }
 
-    /// vikey.app/feedback (English page when the app is in English) with the platform and version.
+    /// lightkey.app/feedback (English page when the app is in English) with the platform and version.
     static var feedbackURL: URL {
         let v = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""
         let en = (Bundle.main.preferredLocalizations.first ?? "vi") != "vi"
-        return URL(string: "https://vikey.app\(en ? "/en" : "")/feedback?platform=ios&v=\(v)")!
+        return URL(string: "https://lightkey.app\(en ? "/en" : "")/feedback?platform=ios&v=\(v)")!
     }
 }
 

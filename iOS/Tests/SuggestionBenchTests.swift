@@ -1,9 +1,9 @@
 import XCTest
 import UIKit
 
-/// The suggestion benchmark's Vikey side (Tools/suggest/README.md): each case through the real keyboard in English,
+/// The suggestion benchmark's LightKey side (Tools/suggest/README.md): each case through the real keyboard in English,
 /// a fresh keyboard opening on the case's text, its letters tapped, the bar printed as
-/// `VIKEY\t{"id", "cells": [[text, highlighted]...]}`. Runs only with CASES set (xcodebuild: TEST_RUNNER_CASES=<file>);
+/// `LIGHTKEY\t{"id", "cells": [[text, highlighted]...]}`. Runs only with CASES set (xcodebuild: TEST_RUNNER_CASES=<file>);
 /// MODE=vi types the same English in Vietnamese mode (auto switch on).
 final class SuggestionBenchTests: XCTestCase {
     override func setUp() { super.setUp(); SuggestLM.warmUpNow() }   // as once the keyboard is up
@@ -30,11 +30,11 @@ final class SuggestionBenchTests: XCTestCase {
             slow.append((times.last!, c[0]))
             let cells = vc.keyboardViewForTests.suggestions.map { [$0.text, $0.highlighted] as [Any] }
             let line = try JSONSerialization.data(withJSONObject: ["id": c[0], "cells": cells, "typed": p.text.dropFirst(c[1].count)])
-            print("VIKEY\t" + String(decoding: line, as: UTF8.self))
+            print("LIGHTKEY\t" + String(decoding: line, as: UTF8.self))
         }
-        print("VIKEY-TIME slowest \(slow.sorted { $0.0 > $1.0 }.prefix(6).map { "\($0.1) \(String(format: "%.0f", $0.0))" })")
-        print("VIKEY-TIME first \(times.prefix(5).map { String(format: "%.1f", $0) })")
+        print("LIGHTKEY-TIME slowest \(slow.sorted { $0.0 > $1.0 }.prefix(6).map { "\($0.1) \(String(format: "%.0f", $0.0))" })")
+        print("LIGHTKEY-TIME first \(times.prefix(5).map { String(format: "%.1f", $0) })")
         times.sort()
-        if !times.isEmpty { print(String(format: "VIKEY-TIME median %.2f ms, p95 %.2f ms, max %.2f ms", times[times.count / 2], times[times.count * 95 / 100], times.last!)) }
+        if !times.isEmpty { print(String(format: "LIGHTKEY-TIME median %.2f ms, p95 %.2f ms, max %.2f ms", times[times.count / 2], times[times.count * 95 / 100], times.last!)) }
     }
 }

@@ -6,14 +6,14 @@
 #include <string>
 #include <fstream>
 #include <unistd.h>
-using namespace vikey;
+using namespace lightkey;
 static int fails = 0, total = 0;
 static void expect(const char* name, bool ok) { total++; if (!ok) fails++; printf("%s %s\n", ok ? "ok  " : "FAIL", name); }
 
 int main() {
-    char dir[] = "/tmp/vikey-prefs-test-XXXXXX"; if (!mkdtemp(dir)) return 1;
+    char dir[] = "/tmp/lightkey-prefs-test-XXXXXX"; if (!mkdtemp(dir)) return 1;
     setenv("XDG_CONFIG_HOME", dir, 1); setenv("XDG_DATA_HOME", dir, 1);
-    std::string cfg = std::string(dir) + "/vikey"; std::string mk = "mkdir -p " + cfg; if (system(mk.c_str())) return 1;
+    std::string cfg = std::string(dir) + "/lightkey"; std::string mk = "mkdir -p " + cfg; if (system(mk.c_str())) return 1;
     // a file another JSON writer saved (Python escapes non-ASCII as \uXXXX, emoji as a surrogate pair)
     { std::ofstream f(cfg + "/settings.json"); f << "{\"EmojiRecents\": \"\\ud83d\\udc0e=1.0000|caf\\u00e9=2\", \"ExcludedApps\": \"TeamViewer|org.remmina.Remmina\"}\n"; }
     prefs::reload();

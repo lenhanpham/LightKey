@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Packs vikey-data's English n-gram counts (lm_en/: vocab.tsv, bi.tsv.gz, tri.tsv.gz, made by lm_en/fetch_lm.py from
+"""Packs lightkey-data's English n-gram counts (lm_en/: vocab.tsv, bi.tsv.gz, tri.tsv.gz, made by lm_en/fetch_lm.py from
 FineWeb and Reddit, see ACKNOWLEDGEMENTS.md) into iOS/Keyboard/SuggestEN.bin, which SuggestLM.swift memory-maps.
 
     pack_lm.py [--src SUBDIR] [--minc 20]                                  English: SuggestEN.bin
-    pack_lm.py --data ~/Work/vikey-data/lm_vi --out SuggestVI --minc 20    Vietnamese: SuggestVI.bin
+    pack_lm.py --data ~/Work/lightkey-data/lm_vi --out SuggestVI --minc 20    Vietnamese: SuggestVI.bin
 
 The model: Katz back-off, trigram -> bigram -> unigram. A pair or triple is kept when seen >= minc times; the rest of
 its context's mass (beta) goes to the order below, so dropping an entry costs little. Discount D = 0.75.
@@ -22,7 +22,7 @@ Layout, little-endian, every section 4-byte aligned:
 """
 import collections, gzip, math, os, struct, sys
 SRC = os.path.expanduser(sys.argv[sys.argv.index('--data') + 1] if '--data' in sys.argv else
-                         '~/Work/vikey-data/lm_en/' + (sys.argv[sys.argv.index('--src') + 1] if '--src' in sys.argv else ''))
+                         '~/Work/lightkey-data/lm_en/' + (sys.argv[sys.argv.index('--src') + 1] if '--src' in sys.argv else ''))
 NAME = sys.argv[sys.argv.index('--out') + 1] if '--out' in sys.argv else 'SuggestEN'
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'iOS', 'Keyboard', NAME + '.bin')
 MINC = int(sys.argv[sys.argv.index('--minc') + 1]) if '--minc' in sys.argv else 20

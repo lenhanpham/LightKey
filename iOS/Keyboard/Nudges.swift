@@ -2,7 +2,7 @@ import Foundation
 
 /// When the strip's nudge shows (Nudge.swift), kept in the keyboard's own defaults (it only reads the shared ones).
 ///
-/// The review invite: once Vikey has switched languages on its own 100 times, and the user undid none of the
+/// The review invite: once LightKey has switched languages on its own 100 times, and the user undid none of the
 /// last 20 switches (an undo: a Backspace that puts back an auto-correct or an auto switch, or a manual switch
 /// just after an auto one); once a day at most while it's ignored. ✕ asks again at 500; then never. A tap: never
 /// again. It shows only on an empty strip, at a quiet moment (KeyboardViewController: the keyboard opening, a
@@ -25,13 +25,13 @@ final class Nudges {
 
     var switches: Int { d.integer(forKey: K.switches) }
 
-    /// Vikey switched the language on its own.
+    /// LightKey switched the language on its own.
     func autoSwitched() {
         d.set(switches + 1, forKey: K.switches)
         d.set(now, forKey: K.lastAutoSwitch)
     }
 
-    /// The user undid what Vikey did (an auto-correct, an auto switch).
+    /// The user undid what LightKey did (an auto-correct, an auto switch).
     func undone() {
         d.set(switches, forKey: K.lastUndoAt)
     }

@@ -1,4 +1,4 @@
-package app.vikey.ui
+package app.lightkey.ui
 
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
@@ -13,7 +13,7 @@ val BrandDark = Color(0xFF8C87FF)
 val brand: Color @Composable get() = if (isSystemInDarkTheme()) BrandDark else BrandLight
 
 @Composable
-fun VikeyTheme(content: @Composable () -> Unit) {
+fun LightKeyTheme(content: @Composable () -> Unit) {
     val dark = isSystemInDarkTheme()
     val scheme = if (dark) darkColorScheme(primary = BrandDark, secondary = BrandDark, surface = Color(0xFF1C1C1E), background = Color.Black, surfaceVariant = Color(0xFF2C2C2E))
         else lightColorScheme(primary = BrandLight, secondary = BrandLight, surface = Color.White, background = Color(0xFFF2F2F7), surfaceVariant = Color.White)

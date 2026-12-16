@@ -1,6 +1,6 @@
 # Acknowledgements
 
-Vikey is built on the code and data below. The app contains only word statistics counted from the data, never the text itself.
+LightKey is built on the code and data below. The app contains only word statistics counted from the data, never the text itself.
 
 ## Code
 
@@ -19,7 +19,7 @@ Only frequency counts, word-pair and word-triple counts, a list of English word 
 - [HPLT v2](https://hplt-project.org), High Performance Language Technologies (CC0)
 - [MADLAD-400](https://huggingface.co/datasets/allenai/MADLAD-400), Google (ODC-By 1.0)
 - [Reddit comments](https://huggingface.co/datasets/tensorshield/reddit_dataset_157), tensorshield/reddit_dataset_157 (MIT)
-- [Vietnamese forums and reader comments](https://vikey.app/acknowledgements), VnExpress, Tuổi Trẻ, Tinhte, Otofun, Dạy Nhau Học (word statistics)
+- [Vietnamese forums and reader comments](https://lightkey.app/acknowledgements), VnExpress, Tuổi Trẻ, Tinhte, Otofun, Dạy Nhau Học (word statistics)
 - [Emoji names and keywords (CLDR)](https://cldr.unicode.org), Unicode, Inc. (Unicode License v3)
 - [Emojibase](https://emojibase.dev), Miles Johnson (MIT)
 

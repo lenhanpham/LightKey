@@ -10,7 +10,7 @@
 #pragma comment(lib, "version.lib")
 #pragma comment(lib, "dwmapi.lib")
 
-namespace vikey { namespace excluded {
+namespace lightkey { namespace excluded {
 
 static const wchar_t* KEY = L"ExcludedApps";
 
@@ -183,7 +183,7 @@ std::wstring displayName(const std::wstring& path) {
 std::vector<RunningApp> runningApps() {
     struct Ctx { std::vector<RunningApp> apps; std::vector<std::wstring> seen; } ctx;
     ctx.seen = exeNames();
-    for (auto s : {L"vikey.exe", L"applicationframehost.exe", L"textinputhost.exe", L"shellexperiencehost.exe", L"searchhost.exe",
+    for (auto s : {L"lightkey.exe", L"applicationframehost.exe", L"textinputhost.exe", L"shellexperiencehost.exe", L"searchhost.exe",
                    L"startmenuexperiencehost.exe", L"lockapp.exe", L"systemsettings.exe"}) ctx.seen.push_back(s);
     EnumWindows([](HWND w, LPARAM lp) -> BOOL {
         Ctx& c = *(Ctx*)lp;

@@ -1,6 +1,6 @@
 import Foundation
 
-/// Voice input (Tony, 2026-12-15: "like the Wispr Flow app"). A keyboard can't use the microphone, so the Vikey app
+/// Voice input (Tony, 2026-12-15: "like the Wispr Flow app"). A keyboard can't use the microphone, so the LightKey app
 /// listens: the keyboard's mic opens the app once, the app starts the microphone and keeps it ready in the background
 /// for a few minutes, and the user goes back to where they were typing. The app streams the audio to OpenAI with the
 /// user's own key and writes what it hears to a file in the app group; the keyboard shows it live and types the
@@ -9,13 +9,13 @@ import Foundation
 /// The two sides talk with Darwin notifications (no payload): the keyboard sends ping / start / stop / cancel / alive,
 /// the app answers pong and announces `changed` after each write of the state file.
 enum Dictation {
-    static let ping = "com.devuap.vikey.dictation.ping"       // keyboard: is the app's microphone ready?
-    static let pong = "com.devuap.vikey.dictation.pong"       // app: ready, send start
-    static let start = "com.devuap.vikey.dictation.start"     // keyboard: listen now
-    static let stop = "com.devuap.vikey.dictation.stop"       // keyboard: done, give me the final text
-    static let cancel = "com.devuap.vikey.dictation.cancel"   // keyboard: throw it away
-    static let alive = "com.devuap.vikey.dictation.alive"     // keyboard: still showing the live text (every 2 s)
-    static let changed = "com.devuap.vikey.dictation.changed" // app: the state file changed
+    static let ping = "com.devuap.lightkey.dictation.ping"       // keyboard: is the app's microphone ready?
+    static let pong = "com.devuap.lightkey.dictation.pong"       // app: ready, send start
+    static let start = "com.devuap.lightkey.dictation.start"     // keyboard: listen now
+    static let stop = "com.devuap.lightkey.dictation.stop"       // keyboard: done, give me the final text
+    static let cancel = "com.devuap.lightkey.dictation.cancel"   // keyboard: throw it away
+    static let alive = "com.devuap.lightkey.dictation.alive"     // keyboard: still showing the live text (every 2 s)
+    static let changed = "com.devuap.lightkey.dictation.changed" // app: the state file changed
 
     /// OpenAI's live transcription model: text streams in while you speak. Tested on Tony's own voice in English and
     /// in mixed Vietnamese and English: the best of gpt-live-transcribe, gpt-realtime-whisper (dropped the
@@ -57,8 +57,8 @@ enum Dictation {
         try? data.write(to: url, options: .atomic)
     }
 
-    /// The keyboard asked for a dictation: written by Vikey's keyboard (it needs Full Access to write the app group)
-    /// just before it opens the app or posts `start`. The app listens only for a fresh request, so a vikey://dictate
+    /// The keyboard asked for a dictation: written by LightKey's keyboard (it needs Full Access to write the app group)
+    /// just before it opens the app or posts `start`. The app listens only for a fresh request, so a lightkey://dictate
     /// link on a web page, or another app posting `start`, can't turn the microphone on.
     static var requestURL: URL? {
         FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: VKSettings.group)?.appendingPathComponent("dictation-request")
@@ -117,7 +117,7 @@ enum Dictation {
     /// The dictated text as it goes in after `before` (the text before the cursor): a space between it and a word
     /// before it, none at the start of a line or after an opening bracket or quote.
     /// One text from the turns OpenAI heard, with single spaces: turns come with their own leading space, and a pause
-    /// in speech can put two spaces inside a turn ("a feature to  the Vikey app").
+    /// in speech can put two spaces inside a turn ("a feature to  the LightKey app").
     static func combine(_ parts: [String]) -> String {
         parts.joined(separator: " ").split(whereSeparator: \.isWhitespace).joined(separator: " ")
     }
@@ -134,9 +134,9 @@ enum Dictation {
 enum DictationText {
     static func failure(_ f: Dictation.Failure?, detail: String?) -> String {
         switch f {
-        case .noKey: return String(localized: "Chưa có khoá OpenAI. Thêm khoá trong ứng dụng Vikey.")
-        case .badKey: return String(localized: "Khoá OpenAI không đúng. Kiểm tra lại trong ứng dụng Vikey.")
-        case .noMic: return String(localized: "Vikey chưa được dùng micro. Bật trong Cài đặt › Vikey.")
+        case .noKey: return String(localized: "Chưa có khoá OpenAI. Thêm khoá trong ứng dụng LightKey.")
+        case .badKey: return String(localized: "Khoá OpenAI không đúng. Kiểm tra lại trong ứng dụng LightKey.")
+        case .noMic: return String(localized: "LightKey chưa được dùng micro. Bật trong Cài đặt › LightKey.")
         case .network: return String(localized: "Không kết nối được OpenAI. Kiểm tra mạng rồi thử lại.")
         case .server, .none: return String(localized: "OpenAI báo lỗi: \(detail ?? "")")
         }

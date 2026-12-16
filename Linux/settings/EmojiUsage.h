@@ -13,7 +13,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
-namespace vikey { namespace emoji {
+namespace lightkey { namespace emoji {
 const size_t kListSize = 30;
 /// Until enough picks exist, the block is filled with the emoji people use most.
 inline const std::vector<std::string>& starter() {

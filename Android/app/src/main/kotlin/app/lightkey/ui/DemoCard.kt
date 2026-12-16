@@ -1,4 +1,4 @@
-package app.vikey.ui
+package app.lightkey.ui
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -27,28 +27,28 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import app.vikey.R
+import app.lightkey.R
 import kotlinx.coroutines.delay
 import org.json.JSONArray
 
-/** The website's demo: a normal input method vs Vikey, typed key by key (frames from the real engine, Tools: gen_demo). */
+/** The website's demo: a normal input method vs LightKey, typed key by key (frames from the real engine, Tools: gen_demo). */
 @Composable
 fun DemoCard() {
     val ctx = LocalContext.current
     var plain by remember { mutableStateOf("") }
-    var vikey by remember { mutableStateOf("") }
+    var lightkey by remember { mutableStateOf("") }
     var vietnamese by remember { mutableStateOf(true) }
     LaunchedEffect(Unit) {
         val scenes = try { JSONArray(ctx.assets.open("demo.json").bufferedReader().readText()) } catch (_: Exception) { return@LaunchedEffect }
         val order = (0 until scenes.length()).shuffled()
         while (true) for (si in order) {
             val scene = scenes.getJSONObject(si)
-            plain = ""; vikey = ""; vietnamese = scene.optInt("start") == 1
+            plain = ""; lightkey = ""; vietnamese = scene.optInt("start") == 1
             delay(500)
             val frames = scene.getJSONArray("frames")
             for (i in 0 until frames.length()) {
                 val f = frames.getJSONArray(i); if (f.length() < 4) continue
-                vikey = f.optString(1); plain = f.optString(3); vietnamese = f.optInt(2) == 1
+                lightkey = f.optString(1); plain = f.optString(3); vietnamese = f.optInt(2) == 1
                 delay(if (f.optString(0) == " ") 160 else 70)
             }
             delay(1800)
@@ -65,7 +65,7 @@ fun DemoCard() {
         Spacer(Modifier.height(12.dp))
         // the normal side: differing words red with a dotted underline (Compose has no dotted underline: drawn here)
         var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
-        val plainText = if (plain.isEmpty()) AnnotatedString(" ") else marked(plain, vikey, good = false, b)
+        val plainText = if (plain.isEmpty()) AnnotatedString(" ") else marked(plain, lightkey, good = false, b)
         Text(plainText, fontSize = 20.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
             onTextLayout = { layout = it },
             modifier = Modifier.drawBehind {
@@ -88,13 +88,13 @@ fun DemoCard() {
             Spacer(Modifier.width(5.dp)); Wordmark(13.sp)
         }
         Spacer(Modifier.height(12.dp))
-        Text(if (vikey.isEmpty()) AnnotatedString(" ") else marked(vikey, plain, good = true, b), fontSize = 22.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(if (lightkey.isEmpty()) AnnotatedString(" ") else marked(lightkey, plain, good = true, b), fontSize = 22.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
 private val DemoRed = Color(0xFFD14242)
 
-/** Words where a normal keyboard and Vikey disagree are marked: red dotted on the normal side, brand-tinted on the Vikey side. */
+/** Words where a normal keyboard and LightKey disagree are marked: red dotted on the normal side, brand-tinted on the LightKey side. */
 private fun marked(a: String, b: String, good: Boolean, brand: Color): AnnotatedString {
     val wa = a.split(" "); val wb = b.split(" ")
     val red = DemoRed

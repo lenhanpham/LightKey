@@ -3,7 +3,7 @@
 #include "../settings/EmojiUsage.h"
 #include <cstdio>
 #include <cstdint>
-using namespace vikey::emoji;
+using namespace lightkey::emoji;
 
 static std::vector<std::string> pool() {
     std::string s = "😂 ❤️ 😍 🥰 😭 👍 🙏 😊 🔥 😘 🤣 🥺 😅 🎉 💕 😁 🙂 😉 🤔 👏 😎 💪 ✨ 😢 🙌 💯 😆 🤗 😴 👌 💖 🐎 🍜 ☕ 🌸 🎂 😡 🤦 🙄 😳 🐶 🍕 🎁 💔 😤 🤩 😇 🥲 🫶 👀 💀 🌚 🤡 💩 🌈 ⚽ 🚗 📷 🎶 🍀";

@@ -1,6 +1,6 @@
 //
-//  VikeyCore.mm
-//  Vikey
+//  LightKeyCore.mm
+//  LightKey
 //
 //  The keyboard core: the event tap callback that feeds the Telex engine, smart switch per
 //  app/website, auto switch by typing, and the typing log.
@@ -10,7 +10,7 @@
 #import <Carbon/Carbon.h>
 #import <Foundation/Foundation.h>
 #import "Engine.h"
-#import "VikeyCore.h"
+#import "LightKeyCore.h"
 
 /// The switch sound (Tony picked "sparkle", 2026-10-29): two tiny notes, rising into Vietnamese, falling into English.
 static void PlaySwitchSound(int language) {
@@ -25,9 +25,9 @@ static void PlaySwitchSound(int language) {
     [s play];
 }
 
-// Marks keystrokes Vikey posts itself, so the callback can skip them cheaply.
-#define VIKEY_EVENT_TAG 0x0F341991
-#define VIKEY_BUNDLE [[NSBundle mainBundle] bundleIdentifier]
+// Marks keystrokes LightKey posts itself, so the callback can skip them cheaply.
+#define LIGHTKEY_EVENT_TAG 0x0F341991
+#define LIGHTKEY_BUNDLE [[NSBundle mainBundle] bundleIdentifier]
 
 static NSString* const kSpotlightBundleIdentifier = @"com.apple.Spotlight";
 
@@ -63,7 +63,7 @@ NSDictionary *keyStringToKeyCodeMap = @{
     @",": @43, @"<": @43, @".": @47, @">": @47, @"/": @44, @"?": @44
 };
 
-// Settings the engine reads (see Engine.h). Vikey keeps only what its settings expose;
+// Settings the engine reads (see Engine.h). LightKey keeps only what its settings expose;
 // everything else stays at the value that matches a modern Unicode Telex setup.
 // Emoji picker (App/Views/EmojiPicker.swift): its hotkey (0 = off), and while it is open keys pass through untouched
 static int vEmojiHotkey = 0;
@@ -73,7 +73,7 @@ int vLanguage = 1, vSwitchKeyStatus = 0x7A000206, vCheckSpelling = 1, vUseModern
 int vRestoreIfWrongSpelling = 1, vFixRecommendBrowser = 1, vUseSmartSwitchKey = 1, vOtherLanguage = 1;
 int vAutoSwitchByTyping = 1, vPerformLayoutCompat = 0;
 
-NSNotificationName const VikeyLanguageDidChangeNotification = @"VikeyLanguageDidChange";
+NSNotificationName const LightKeyLanguageDidChangeNotification = @"LightKeyLanguageDidChange";
 
 static void VKLanguageChanged(BOOL rememberForContext);
 
@@ -228,7 +228,7 @@ extern "C" {
             if (_siteHost != nil) { _siteHost = nil; }
             return;
         }
-        if (_siteQueue == nil) _siteQueue = dispatch_queue_create("vikey.site", DISPATCH_QUEUE_SERIAL);
+        if (_siteQueue == nil) _siteQueue = dispatch_queue_create("lightkey.site", DISPATCH_QUEUE_SERIAL);
         _siteCheckPending = YES;
         dispatch_async(_siteQueue, ^{
             NSDictionary* err = nil;
@@ -275,9 +275,9 @@ extern "C" {
     static bool _isQwertyLayout = true;
     static bool _otherInputLanguage = false;   // the active input source is for another language (Japanese, Chinese...)
 
-    static NSString* const kKeyboardOverrides = @"KeyboardOverrides";   // input source id -> 1 (Vikey types) / 0 (Vikey stays out)
+    static NSString* const kKeyboardOverrides = @"KeyboardOverrides";   // input source id -> 1 (LightKey types) / 0 (LightKey stays out)
 
-    /// Is this input source for another language (Japanese, Chinese...)? That is Vikey's own guess, before the user's choice.
+    /// Is this input source for another language (Japanese, Chinese...)? That is LightKey's own guess, before the user's choice.
     static bool InputSourceIsOtherLanguage(TISInputSourceRef isource) {
         CFArrayRef languages = (CFArrayRef)TISGetInputSourceProperty(isource, kTISPropertyInputSourceLanguages);
         if (!languages || CFArrayGetCount(languages) == 0) return false;
@@ -315,10 +315,10 @@ extern "C" {
             CFRelease(isource);
         }
         bool stayOut = vOtherLanguage && _otherInputLanguage;
-        // A keyboard Vikey stays out of: its keys never reach the engine, so a correction pending on the keyboard just left
+        // A keyboard LightKey stays out of: its keys never reach the engine, so a correction pending on the keyboard just left
         // must not be undone there (D61 reads Backspace before the guard in the callback).
         if (stayOut) _autoFixUndo.active = false;
-        // Another keyboard, or Vikey turned on or off for it: the word in progress was not followed across the change, so
+        // Another keyboard, or LightKey turned on or off for it: the word in progress was not followed across the change, so
         // start over (the engine session and the English word, as an app switch does). A settings reload that leaves the
         // keyboard and its state as they were keeps the word.
         static NSString* lastSourceID = nil;
@@ -331,10 +331,10 @@ extern "C" {
         }
     }
 
-    /// Reads Vikey's settings into the engine. Called at start and whenever a setting changes.
+    /// Reads LightKey's settings into the engine. Called at start and whenever a setting changes.
     // ---- Excluded apps -------------------------------------------------------------------
     // "ExcludedApps" (UserDefaults, array of bundle ids; edited in the main window, remote-control apps listed by
-    // default): while one of them is in front Vikey passes every key through untouched, so no Vietnamese typing and
+    // default): while one of them is in front LightKey passes every key through untouched, so no Vietnamese typing and
     // no auto switch (typing there goes to another machine). The language hotkey still works.
     static NSSet<NSString*>* _excludedApps = nil;
     static bool _frontExcluded = false;
@@ -437,7 +437,7 @@ extern "C" {
         VKUpdateLayoutCompat();
     }
 
-    void VikeyInit() {
+    void LightKeyInit() {
         queryFrontMostApp();   // so the excluded-app check is right from the first key
         VKLoadSettings();
         _tlApp = [[NSWorkspace sharedWorkspace] frontmostApplication].bundleIdentifier ?: ([[NSWorkspace sharedWorkspace] frontmostApplication].localizedName ?: @"");
@@ -447,9 +447,9 @@ extern "C" {
         pData = (vKeyHookState*)vKeyInit();
 
         eventBackSpaceDown = CGEventCreateKeyboardEvent (myEventSource, 51, true);
-        CGEventSetIntegerValueField(eventBackSpaceDown, kCGEventSourceUserData, VIKEY_EVENT_TAG);
+        CGEventSetIntegerValueField(eventBackSpaceDown, kCGEventSourceUserData, LIGHTKEY_EVENT_TAG);
         eventBackSpaceUp = CGEventCreateKeyboardEvent (myEventSource, 51, false);
-        CGEventSetIntegerValueField(eventBackSpaceUp, kCGEventSourceUserData, VIKEY_EVENT_TAG);
+        CGEventSetIntegerValueField(eventBackSpaceUp, kCGEventSourceUserData, LIGHTKEY_EVENT_TAG);
         
         //per-app/per-site language memory
         NSData* data = [[NSUserDefaults standardUserDefaults] objectForKey:@"smartSwitchKey"];
@@ -475,7 +475,7 @@ extern "C" {
     void queryFrontMostApp() {
         NSRunningApplication* front = [[NSWorkspace sharedWorkspace] frontmostApplication];
         NSString* bundleId = front.bundleIdentifier;
-        if (bundleId != nil && [bundleId isEqualToString:VIKEY_BUNDLE]) return; // our own windows: keep the app being typed in
+        if (bundleId != nil && [bundleId isEqualToString:LIGHTKEY_BUNDLE]) return; // our own windows: keep the app being typed in
         _frontMostApp = bundleId ?: (front.localizedName ?: @"UnknownApp");
     }
     
@@ -602,8 +602,8 @@ extern "C" {
             int n = MIN(16, count - start);
             CGEventRef down = CGEventCreateKeyboardEvent(myEventSource, 0, true);
             CGEventRef up = CGEventCreateKeyboardEvent(myEventSource, 0, false);
-            CGEventSetIntegerValueField(down, kCGEventSourceUserData, VIKEY_EVENT_TAG);
-            CGEventSetIntegerValueField(up, kCGEventSourceUserData, VIKEY_EVENT_TAG);
+            CGEventSetIntegerValueField(down, kCGEventSourceUserData, LIGHTKEY_EVENT_TAG);
+            CGEventSetIntegerValueField(up, kCGEventSourceUserData, LIGHTKEY_EVENT_TAG);
             CGEventKeyboardSetUnicodeString(down, n, text + start);
             CGEventKeyboardSetUnicodeString(up, n, text + start);
             CGEventTapPostEvent(_proxy, down);
@@ -617,8 +617,8 @@ extern "C" {
     void SendKeyCode(CGKeyCode key, CGEventFlags flags) {
         CGEventRef down = CGEventCreateKeyboardEvent(myEventSource, key, true);
         CGEventRef up = CGEventCreateKeyboardEvent(myEventSource, key, false);
-        CGEventSetIntegerValueField(down, kCGEventSourceUserData, VIKEY_EVENT_TAG);
-        CGEventSetIntegerValueField(up, kCGEventSourceUserData, VIKEY_EVENT_TAG);
+        CGEventSetIntegerValueField(down, kCGEventSourceUserData, LIGHTKEY_EVENT_TAG);
+        CGEventSetIntegerValueField(up, kCGEventSourceUserData, LIGHTKEY_EVENT_TAG);
         flags |= kCGEventFlagMaskNonCoalesced;
         CGEventSetFlags(down, flags);
         CGEventSetFlags(up, flags);
@@ -642,8 +642,8 @@ extern "C" {
     void SendShiftAndLeftArrow() {
         CGEventRef down = CGEventCreateKeyboardEvent(myEventSource, KEY_LEFT, true);
         CGEventRef up = CGEventCreateKeyboardEvent(myEventSource, KEY_LEFT, false);
-        CGEventSetIntegerValueField(down, kCGEventSourceUserData, VIKEY_EVENT_TAG);
-        CGEventSetIntegerValueField(up, kCGEventSourceUserData, VIKEY_EVENT_TAG);
+        CGEventSetIntegerValueField(down, kCGEventSourceUserData, LIGHTKEY_EVENT_TAG);
+        CGEventSetIntegerValueField(up, kCGEventSourceUserData, LIGHTKEY_EVENT_TAG);
         CGEventSetFlags(down, CGEventGetFlags(down) | kCGEventFlagMaskShift);
         CGEventSetFlags(up, CGEventGetFlags(up) | kCGEventFlagMaskShift);
         CGEventTapPostEvent(_proxy, down);
@@ -773,7 +773,7 @@ extern "C" {
 
     NSString* TLLogPath() {
         NSString* dir = [NSSearchPathForDirectoriesInDomains(NSApplicationSupportDirectory, NSUserDomainMask, YES).firstObject
-                         stringByAppendingPathComponent:@"Vikey"];
+                         stringByAppendingPathComponent:@"LightKey"];
         [[NSFileManager defaultManager] createDirectoryAtPath:dir withIntermediateDirectories:YES attributes:nil error:nil];
         return [dir stringByAppendingPathComponent:@"typing-log.jsonl"];
     }
@@ -815,7 +815,7 @@ extern "C" {
         if (_tlPending.length == 0) return;
         NSString* chunk = _tlPending;
         _tlPending = [NSMutableString new];
-        if (!_tlQueue) _tlQueue = dispatch_queue_create("vikey.typinglog", DISPATCH_QUEUE_SERIAL);
+        if (!_tlQueue) _tlQueue = dispatch_queue_create("lightkey.typinglog", DISPATCH_QUEUE_SERIAL);
         NSString* path = TLLogPath();
         dispatch_async(_tlQueue, ^{
             NSFileManager* fm = [NSFileManager defaultManager];
@@ -839,7 +839,7 @@ extern "C" {
         _tlStatsDirty = false;
         [[NSUserDefaults standardUserDefaults] removeObjectForKey:@"TypingLogStats"];
         NSString* path = TLLogPath();
-        if (!_tlQueue) _tlQueue = dispatch_queue_create("vikey.typinglog", DISPATCH_QUEUE_SERIAL);
+        if (!_tlQueue) _tlQueue = dispatch_queue_create("lightkey.typinglog", DISPATCH_QUEUE_SERIAL);
         dispatch_async(_tlQueue, ^{
             [[NSFileManager defaultManager] removeItemAtPath:path error:nil];
             [[NSFileManager defaultManager] removeItemAtPath:[[path stringByDeletingPathExtension] stringByAppendingString:@".1.jsonl"] error:nil];
@@ -854,7 +854,7 @@ extern "C" {
     /// Runs done on the main thread once everything flushed so far is on disk (and a clear has run).
     void TLAfterWrites(void (^done)(void)) {
         TLFlush();
-        if (!_tlQueue) _tlQueue = dispatch_queue_create("vikey.typinglog", DISPATCH_QUEUE_SERIAL);
+        if (!_tlQueue) _tlQueue = dispatch_queue_create("lightkey.typinglog", DISPATCH_QUEUE_SERIAL);
         dispatch_async(_tlQueue, ^{ dispatch_async(dispatch_get_main_queue(), done); });
     }
 
@@ -1206,15 +1206,15 @@ extern "C" {
      * MAIN HOOK entry, very important function.
      * MAIN Callback.
      */
-    CGEventRef VikeyEventCallback(CGEventTapProxy proxy, CGEventType type, CGEventRef event, void *refcon) {
+    CGEventRef LightKeyEventCallback(CGEventTapProxy proxy, CGEventType type, CGEventRef event, void *refcon) {
         // macOS turns the tap off when a callback is too slow (busy or memory-starved Mac) or
         // during secure input, and only tells us once. Turn it straight back on, otherwise
         // typing silently stops until the app is restarted.
         if (type == kCGEventTapDisabledByTimeout || type == kCGEventTapDisabledByUserInput) {
-            [VikeyCore reenableEventTap];
+            [LightKeyCore reenableEventTap];
             return event;
         }
-        if (CGEventGetIntegerValueField(event, kCGEventSourceUserData) == VIKEY_EVENT_TAG) {
+        if (CGEventGetIntegerValueField(event, kCGEventSourceUserData) == LIGHTKEY_EVENT_TAG) {
             return event;
         }
         //dont handle my event
@@ -1369,9 +1369,9 @@ extern "C" {
 #pragma mark - Bridge
 
 extern "C" {
-    void VikeyInit(void);
+    void LightKeyInit(void);
     void VKLoadSettings(void);
-    CGEventRef VikeyEventCallback(CGEventTapProxy proxy, CGEventType type, CGEventRef event, void* refcon);
+    CGEventRef LightKeyEventCallback(CGEventTapProxy proxy, CGEventType type, CGEventRef event, void* refcon);
     void TLAppChanged(void);
     void TLManual(NSString* via, int to);
     void PauseAutoSwitchAfterManual(void);
@@ -1396,11 +1396,11 @@ extern "C" {
 static void VKLanguageChanged(BOOL rememberForContext) {
     [[NSUserDefaults standardUserDefaults] setInteger:vLanguage forKey:@"InputMethod"];
     if (rememberForContext) OnInputMethodChanged();
-    void (^post)(void) = ^{ [[NSNotificationCenter defaultCenter] postNotificationName:VikeyLanguageDidChangeNotification object:nil]; };
+    void (^post)(void) = ^{ [[NSNotificationCenter defaultCenter] postNotificationName:LightKeyLanguageDidChangeNotification object:nil]; };
     if ([NSThread isMainThread]) post(); else dispatch_async(dispatch_get_main_queue(), post);
 }
 
-@implementation VikeyCore
+@implementation LightKeyCore
 
 + (void)requestBrowserAccess:(void (^)(BOOL denied))done {
     NSMutableArray<NSString*>* running = [NSMutableArray array];
@@ -1435,10 +1435,10 @@ static NSTimer* _watchdog = nil;
 
 + (BOOL)start {
     if (_eventTap) return YES;
-    if (!_inited) { VikeyInit(); _inited = YES; }
+    if (!_inited) { LightKeyInit(); _inited = YES; }
     CGEventMask mask = (1 << kCGEventKeyDown) | (1 << kCGEventKeyUp) | (1 << kCGEventFlagsChanged) |
                        (1 << kCGEventLeftMouseDown) | (1 << kCGEventRightMouseDown) | (1 << kCGEventOtherMouseDown);
-    _eventTap = CGEventTapCreate(kCGSessionEventTap, kCGHeadInsertEventTap, kCGEventTapOptionDefault, mask, VikeyEventCallback, NULL);
+    _eventTap = CGEventTapCreate(kCGSessionEventTap, kCGHeadInsertEventTap, kCGEventTapOptionDefault, mask, LightKeyEventCallback, NULL);
     if (!_eventTap) return NO;
     _runLoopSource = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, _eventTap, 0);
     CFRunLoopAddSource(CFRunLoopGetMain(), _runLoopSource, kCFRunLoopCommonModes);
@@ -1447,8 +1447,8 @@ static NSTimer* _watchdog = nil;
     if (!_watchdog) {
         _watchdog = [NSTimer scheduledTimerWithTimeInterval:2.0 repeats:YES block:^(NSTimer* t) {
             if (!_eventTap) return;
-            if (!CFMachPortIsValid(_eventTap)) { [VikeyCore stop]; [VikeyCore start]; [VikeyCore resetTyping]; return; }
-            if (!CGEventTapIsEnabled(_eventTap)) [VikeyCore reenableEventTap];
+            if (!CFMachPortIsValid(_eventTap)) { [LightKeyCore stop]; [LightKeyCore start]; [LightKeyCore resetTyping]; return; }
+            if (!CGEventTapIsEnabled(_eventTap)) [LightKeyCore reenableEventTap];
         }];
     }
     return YES;
@@ -1535,8 +1535,8 @@ static NSTimer* _watchdog = nil;
         NSUInteger n = MIN(16, len - start);
         [text getCharacters:buf range:NSMakeRange(start, n)];
         CGEventRef down = CGEventCreateKeyboardEvent(myEventSource, 0, true), up = CGEventCreateKeyboardEvent(myEventSource, 0, false);
-        CGEventSetIntegerValueField(down, kCGEventSourceUserData, VIKEY_EVENT_TAG);
-        CGEventSetIntegerValueField(up, kCGEventSourceUserData, VIKEY_EVENT_TAG);
+        CGEventSetIntegerValueField(down, kCGEventSourceUserData, LIGHTKEY_EVENT_TAG);
+        CGEventSetIntegerValueField(up, kCGEventSourceUserData, LIGHTKEY_EVENT_TAG);
         CGEventSetFlags(down, 0); CGEventSetFlags(up, 0);
         CGEventKeyboardSetUnicodeString(down, n, buf);
         CGEventKeyboardSetUnicodeString(up, n, buf);

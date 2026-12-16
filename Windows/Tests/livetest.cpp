@@ -1,10 +1,10 @@
-// Live test for Vikey on Windows. Opens a window with an edit control, brings it to the front,
-// types each case's keys with SendInput (as a user would; Vikey's hooks see them), and compares
+// Live test for LightKey on Windows. Opens a window with an edit control, brings it to the front,
+// types each case's keys with SendInput (as a user would; LightKey's hooks see them), and compares
 // the text that ends up in the control with the expected text. Cases: cases.tsv (name<TAB>start
 // language vi|en<TAB>keys<TAB>expected). Keys: letters, digits, space, punctuation as typed;
 // \b Backspace, \n Enter, \t Tab, {alt+z} hotkey (default), {home} {end} {left} {right} {num0}..{num9} {add} {caps} named keys,
 // {down:alt} {up:alt} (alt, ctrl, shift or one character) a key held across others or auto-repeating,
-// {set:Name=Value} a setting (HKCU\Software\Vikey; a number is a DWORD, anything else a string) that Vikey re-reads at once,
+// {set:Name=Value} a setting (HKCU\Software\LightKey; a number is a DWORD, anything else a string) that LightKey re-reads at once,
 // put back after the case. Expected text: \n is Enter's new line. Exit code = number of failures.
 #include <windows.h>
 #include <string>
@@ -19,10 +19,10 @@ static HWND _edit;
 // ---- {set:Name=Value}: settings changed for one case, put back after it ------------------------------------------
 struct Saved { std::wstring name; bool had; DWORD type; std::vector<BYTE> data; };
 static std::vector<Saved> _saved;
-static const wchar_t* ROOT = L"Software\\Vikey";
-static bool _setupFailed = false;   // a {set:} Vikey didn't take: the case fails without typing the rest of its keys
-static bool reloadVikey() {
-    HWND tray = FindWindowW(L"VikeyTray", nullptr);
+static const wchar_t* ROOT = L"Software\\LightKey";
+static bool _setupFailed = false;   // a {set:} LightKey didn't take: the case fails without typing the rest of its keys
+static bool reloadLightKey() {
+    HWND tray = FindWindowW(L"LightKeyTray", nullptr);
     bool ok = tray && SendMessageTimeoutW(tray, WM_APP + 7, 0, 0, SMTO_NORMAL, 2000, nullptr) != 0;
     Sleep(50); return ok;
 }
@@ -39,11 +39,11 @@ static bool setPref(const std::wstring& name, const std::wstring& value) {
     if (number) { DWORD v = (DWORD)_wtoi(value.c_str()); w = RegSetValueExW(h, name.c_str(), 0, REG_DWORD, (const BYTE*)&v, sizeof(v)); }
     else w = RegSetValueExW(h, name.c_str(), 0, REG_SZ, (const BYTE*)value.c_str(), (DWORD)((value.size() + 1) * sizeof(wchar_t)));
     RegCloseKey(h);
-    return w == ERROR_SUCCESS && reloadVikey();
+    return w == ERROR_SUCCESS && reloadLightKey();
 }
 // false when a setting couldn't be put back: its backup stays, so a later case can't take the changed value as the original
-static bool _reloadPending = false;   // Vikey hasn't re-read the settings put back: retried before the next case types
-static bool retryReload() { if (_reloadPending) _reloadPending = !reloadVikey(); return !_reloadPending; }
+static bool _reloadPending = false;   // LightKey hasn't re-read the settings put back: retried before the next case types
+static bool retryReload() { if (_reloadPending) _reloadPending = !reloadLightKey(); return !_reloadPending; }
 static bool restorePrefs() {
     if (_saved.empty()) return retryReload();
     HKEY h; if (RegCreateKeyExW(HKEY_CURRENT_USER, ROOT, 0, nullptr, 0, KEY_WRITE, nullptr, &h, nullptr) != ERROR_SUCCESS) return false;
@@ -115,8 +115,8 @@ int wmain(int argc, wchar_t** argv) {
     std::wstring casesPath = argc > 1 ? argv[1] : L"cases.tsv";
     std::ifstream f(casesPath); if (!f) { printf("cannot open cases file\n"); return 99; }
     HINSTANCE inst = GetModuleHandleW(nullptr);
-    WNDCLASSW wc = {}; wc.lpfnWndProc = testWndProc; wc.hInstance = inst; wc.lpszClassName = L"VikeyLiveTest"; wc.hbrBackground = (HBRUSH)(COLOR_WINDOW + 1); RegisterClassW(&wc);
-    HWND win = CreateWindowExW(WS_EX_TOPMOST, L"VikeyLiveTest", L"Vikey live test", WS_OVERLAPPEDWINDOW | WS_VISIBLE, 100, 100, 600, 300, nullptr, nullptr, inst, nullptr);
+    WNDCLASSW wc = {}; wc.lpfnWndProc = testWndProc; wc.hInstance = inst; wc.lpszClassName = L"LightKeyLiveTest"; wc.hbrBackground = (HBRUSH)(COLOR_WINDOW + 1); RegisterClassW(&wc);
+    HWND win = CreateWindowExW(WS_EX_TOPMOST, L"LightKeyLiveTest", L"LightKey live test", WS_OVERLAPPEDWINDOW | WS_VISIBLE, 100, 100, 600, 300, nullptr, nullptr, inst, nullptr);
     _edit = CreateWindowExW(0, L"EDIT", L"", WS_CHILD | WS_VISIBLE | WS_BORDER | ES_MULTILINE | ES_AUTOVSCROLL, 10, 10, 560, 240, win, nullptr, inst, nullptr);
     SendMessageW(_edit, WM_SETFONT, (WPARAM)GetStockObject(DEFAULT_GUI_FONT), TRUE);
     // Bring our window to the front even when started from a console (foreground lock): the Alt-key trick.
@@ -130,7 +130,7 @@ int wmain(int argc, wchar_t** argv) {
     };
     for (int i = 0; i < 10 && GetForegroundWindow() != win; i++) { toFront(); Sleep(200); }
     printf("foreground is %s, focus is %s\n", GetForegroundWindow() == win ? "the test window" : "ANOTHER window", GetFocus() == _edit ? "the edit" : "elsewhere");
-    Sleep(1500);   // Vikey checks a newly focused field for a password before it types into it (Site.cpp): let it look first
+    Sleep(1500);   // LightKey checks a newly focused field for a password before it types into it (Site.cpp): let it look first
     int fails = 0, cleanupFails = 0, total = 0; std::string line;
     while (std::getline(f, line)) {
         if (line.empty() || line[0] == '#') continue;
@@ -140,8 +140,8 @@ int wmain(int argc, wchar_t** argv) {
         // set the start language through the registry + a hotkey-free path: the tray app re-reads InputMethod on reloadSettings;
         // the simplest robust way is to toggle with the hotkey until the tray state matches, so we read it back from the registry.
         int want = col[1] == "vi" ? 1 : 0;
-        HWND tray = FindWindowW(L"VikeyTray", nullptr);
-        if (!tray) { printf("Vikey is not running\n"); return 98; }
+        HWND tray = FindWindowW(L"LightKeyTray", nullptr);
+        if (!tray) { printf("LightKey is not running\n"); return 98; }
         if (GetForegroundWindow() != win) toFront();
         SetWindowTextW(_edit, L""); SetFocus(_edit); SendMessageW(_edit, EM_SETSEL, 0, 0); Sleep(150);
         key(VK_ESCAPE);   // Esc: a word break, ends whatever the previous case left
@@ -151,7 +151,7 @@ int wmain(int argc, wchar_t** argv) {
         SendMessageTimeoutW(tray, WM_APP + 2, want, 0, SMTO_NORMAL, 2000, nullptr);
         Sleep(100);
         _setupFailed = false; _held.clear();
-        if (!retryReload()) { cleanupFails++; printf("FAIL %s: Vikey didn't re-read the settings put back after the last case\n", col[0].c_str()); }
+        if (!retryReload()) { cleanupFails++; printf("FAIL %s: LightKey didn't re-read the settings put back after the last case\n", col[0].c_str()); }
         typeKeys(fromUtf8(col[2]));
         for (int t = 0; t < 20; t++) { MSG m; while (PeekMessageW(&m, nullptr, 0, 0, PM_REMOVE)) { TranslateMessage(&m); DispatchMessageW(&m); } Sleep(10); }
         std::wstring got = editText(); std::wstring exp, raw = fromUtf8(col[3]);
@@ -161,7 +161,7 @@ int wmain(int argc, wchar_t** argv) {
         bool ok = !_setupFailed && g2 == exp;
         if (!ok) fails++;
         auto shown = [](std::wstring s) { std::wstring o; for (wchar_t c : s) if (c == L'\n') o += L"\\n"; else o += c; return o; };
-        if (_setupFailed) printf("FAIL %s: setup failed: Vikey didn't take a {set:} setting\n", col[0].c_str());
+        if (_setupFailed) printf("FAIL %s: setup failed: LightKey didn't take a {set:} setting\n", col[0].c_str());
         else printf("%s %s: got \"%s\" expected \"%s\"\n", ok ? "ok  " : "FAIL", col[0].c_str(), toUtf8(shown(g2)).c_str(), toUtf8(shown(exp)).c_str());
         key(VK_ESCAPE);
         if (!restorePrefs()) { cleanupFails++; printf("FAIL %s: a {set:} setting couldn't be put back\n", col[0].c_str()); }

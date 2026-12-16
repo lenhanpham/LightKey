@@ -1,5 +1,5 @@
 // Excluded apps and auto switch per app (the Mac's ExcludedApps and AutoSwitchPerApp), shared by the engine and
-// vikey-settings. Linux names an app by its X11 window class (WM_CLASS: the class, or the instance name), the same
+// lightkey-settings. Linux names an app by its X11 window class (WM_CLASS: the class, or the instance name), the same
 // name per-app memory uses; Wayland gives an input method no app identity, so only X11 and XWayland apps have one.
 // Stored in settings.json as strings: "ExcludedApps": "TeamViewer|Anydesk|...", "AutoSwitchPerApp": "Gedit=0|...".
 #pragma once
@@ -8,7 +8,7 @@
 #include <algorithm>
 #include <cctype>
 #include "Prefs.h"
-namespace vikey { namespace apps {
+namespace lightkey { namespace apps {
 inline std::string lower(std::string s) { std::transform(s.begin(), s.end(), s.begin(), [](unsigned char c) { return (char)std::tolower(c); }); return s; }
 inline std::vector<std::string> split(const std::string& s, char sep) {
     std::vector<std::string> v; size_t a = 0;

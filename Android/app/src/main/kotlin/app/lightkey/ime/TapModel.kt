@@ -1,4 +1,4 @@
-package app.vikey.ime
+package app.lightkey.ime
 
 import android.graphics.RectF
 import kotlin.math.abs
@@ -21,7 +21,7 @@ object TapModel {
         val offsetY: Double = -0.05,                           // touches count a little higher than they land, in key heights
     )
     val english = Params()
-    /** Vietnamese mode (D66): the next Telex key's chances from the Vietnamese model; tuned on Vikey's own Vietnamese
+    /** Vietnamese mode (D66): the next Telex key's chances from the Vietnamese model; tuned on LightKey's own Vietnamese
      *  typing test, not Apple's keyboard. */
     val vietnamese = Params(weight = 0.8, sure = 0.5)
 

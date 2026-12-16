@@ -1,4 +1,4 @@
-package app.vikey.ui
+package app.lightkey.ui
 
 import android.content.Intent
 import android.net.Uri
@@ -16,11 +16,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import app.vikey.R
+import app.lightkey.R
 
 class Credit(val name: String, val by: String, val license: String, val url: String)
 
-/** Credits for the code and the data Vikey is built from (same list as ACKNOWLEDGEMENTS.md and App/Model/Acknowledgements.swift). */
+/** Credits for the code and the data LightKey is built from (same list as ACKNOWLEDGEMENTS.md and App/Model/Acknowledgements.swift). */
 object Acknowledgements {
     val code = listOf(Credit("OpenKey", "Tuyen Mai", "GPL-3.0", "https://github.com/tuyenvm/OpenKey"))
     val wordData = listOf(
@@ -29,7 +29,7 @@ object Acknowledgements {
         Credit("HPLT v2", "High Performance Language Technologies", "CC0", "https://hplt-project.org"),
         Credit("MADLAD-400", "Google", "ODC-By 1.0", "https://huggingface.co/datasets/allenai/MADLAD-400"),
         Credit("Reddit comments", "tensorshield/reddit_dataset_157", "MIT", "https://huggingface.co/datasets/tensorshield/reddit_dataset_157"),
-        Credit("Vietnamese forums and reader comments", "VnExpress, Tuổi Trẻ, Tinhte, Otofun, Dạy Nhau Học", "word statistics", "https://vikey.app/acknowledgements"),
+        Credit("Vietnamese forums and reader comments", "VnExpress, Tuổi Trẻ, Tinhte, Otofun, Dạy Nhau Học", "word statistics", "https://lightkey.app/acknowledgements"),
         Credit("Emoji names and keywords (CLDR)", "Unicode, Inc.", "Unicode License v3", "https://cldr.unicode.org"),
         Credit("Emojibase", "Miles Johnson", "MIT", "https://emojibase.dev"),
     )

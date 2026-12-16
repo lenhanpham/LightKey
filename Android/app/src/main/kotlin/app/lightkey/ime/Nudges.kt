@@ -1,13 +1,13 @@
-package app.vikey.ime
+package app.lightkey.ime
 
 /**
  * When the strip's nudge shows (NudgeView in KeyboardView), kept in the keyboard's own preferences. Port of
  * iOS/Keyboard/Nudges.swift, same rules:
  *
- * The review invite: once Vikey has switched languages on its own 100 times, and the user undid none of the
+ * The review invite: once LightKey has switched languages on its own 100 times, and the user undid none of the
  * last 20 switches (an undo: a Backspace that puts back an auto-correct or an auto switch, or a manual switch just
  * after an auto one); once a day at most while it's ignored. ✕ asks again at 500; then never. A tap: never again.
- * It shows only on an empty strip, at a quiet moment (VikeyIME: the keyboard opening, a sentence's end), never
+ * It shows only on an empty strip, at a quiet moment (LightKeyIME: the keyboard opening, a sentence's end), never
  * while a word is being typed.
  *
  * The bug-report nudge after the 2nd undo in a day is gone: users found it annoying (Tony, 2026-12-13).
@@ -34,10 +34,10 @@ class Nudges(private val d: Store, private val clock: () -> Double = { System.cu
 
     val switches get() = int(SWITCHES)
 
-    /** Vikey switched the language on its own. */
+    /** LightKey switched the language on its own. */
     fun autoSwitched() { d.set(SWITCHES, (switches + 1).toString()); d.set(LAST_AUTO_SWITCH, now.toString()) }
 
-    /** The user undid what Vikey did (an auto-correct, an auto switch). */
+    /** The user undid what LightKey did (an auto-correct, an auto switch). */
     fun undone() { d.set(LAST_UNDO_AT, switches.toString()) }
 
     /** A manual switch: an undo when it comes right after an auto switch (within 5 seconds). True when it was one. */

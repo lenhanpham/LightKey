@@ -1,4 +1,4 @@
-package app.vikey.ime
+package app.lightkey.ime
 
 import android.content.Context
 import android.os.Handler
@@ -726,7 +726,7 @@ class SuggestLM(data: ByteBuffer?, nnData: ByteBuffer?, private val networkShare
                     readyTable = true
                     callers.forEach { it() }
                 }
-            }, "vikey-suggest-warm").apply { priority = Thread.NORM_PRIORITY - 1 }.start()
+            }, "lightkey-suggest-warm").apply { priority = Thread.NORM_PRIORITY - 1 }.start()
         }
 
         /** One load per memory page (4 KB) of a model file, through a mapping of its own: the pages come into the OS's file

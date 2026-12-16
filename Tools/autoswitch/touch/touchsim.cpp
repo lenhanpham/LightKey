@@ -28,7 +28,7 @@ int main(int argc, char** argv) {
     if (argc > 5) TouchModel::sureZone = atof(argv[5]);
     if (argc > 6) TouchModel::modeShare = atof(argv[6]);
     TouchModel::sigmaY = argc > 7 ? atof(argv[7]) : TouchModel::sigmaY;
-    // up/down scatter: real touch data (Google TSI, Aalto; vikey-data/public) is ~1.8 mm both ways,
+    // up/down scatter: real touch data (Google TSI, Aalto; lightkey-data/public) is ~1.8 mm both ways,
     // which is 0.30 key width and 0.20 key height on an iPhone
     double noiseY = getenv("TOUCH_NOISE_Y") ? atof(getenv("TOUCH_NOISE_Y")) : noise * 2 / 3;
     bool realMode = !getenv("TOUCH_LABEL_MODE");   // mode at each word = what the engine is in (lazy typist), not the label
@@ -42,7 +42,7 @@ int main(int argc, char** argv) {
 
     std::mt19937 rng(42);
     std::normal_distribution<float> nx(0, noise * key), ny(0, noiseY * h);
-    VikeyDriver drv; vLanguage = 1;
+    LightKeyDriver drv; vLanguage = 1;
     auto keyOf = [](char c, Uint16& key, bool& shift) {
         static const Uint16 L[26] = {KEY_A,KEY_B,KEY_C,KEY_D,KEY_E,KEY_F,KEY_G,KEY_H,KEY_I,KEY_J,KEY_K,KEY_L,KEY_M,KEY_N,KEY_O,KEY_P,KEY_Q,KEY_R,KEY_S,KEY_T,KEY_U,KEY_V,KEY_W,KEY_X,KEY_Y,KEY_Z};
         shift = c >= 'A' && c <= 'Z'; char l = shift ? c + 32 : c;

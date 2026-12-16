@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
 """Live typing test on Linux: types each case into a GTK text entry (X11/XWayland) with xdotool while the
-Vikey IBus engine is active, reads the text back, compares. Cases: Windows/Tests/cases.tsv (shared with Windows)
+LightKey IBus engine is active, reads the text back, compares. Cases: Windows/Tests/cases.tsv (shared with Windows)
 then Linux/Tests/cases-linux.tsv (the Mac core's later decisions and the emoji command).
 A case may set settings first ({set:TelexStyle=1}, put back after the case) and may name the language it must end in
-(a 5th column, vi or en). The test window's X11 class is VikeyLiveTest ({set:ExcludedApps=VikeyLiveTest}).
+(a 5th column, vi or en). The test window's X11 class is LightKeyLiveTest ({set:ExcludedApps=LightKeyLiveTest}).
 usage: GDK_BACKEND=x11 python3 Linux/Tests/livetest.py [cases.tsv ...]
-needs: xdotool, ibus running with vikey as the current engine (ibus engine vikey), python3-gi."""
+needs: xdotool, ibus running with lightkey as the current engine (ibus engine lightkey), python3-gi."""
 import gi, sys, os, subprocess, time, json
 gi.require_version('Gtk', '4.0'); from gi.repository import Gtk, GLib
 HERE = os.path.dirname(os.path.abspath(__file__))
 cases = sys.argv[1:] or [os.path.join(HERE, '..', '..', 'Windows', 'Tests', 'cases.tsv'), os.path.join(HERE, 'cases-linux.tsv')]
-SET = os.path.expanduser('~/.config/vikey/settings.json')
-CMD = os.path.expanduser('~/.config/vikey/command')
+SET = os.path.expanduser('~/.config/lightkey/settings.json')
+CMD = os.path.expanduser('~/.config/lightkey/command')
 def set_lang(vi):
     os.makedirs(os.path.dirname(CMD), exist_ok=True)
     open(CMD + '.tmp', 'w').write('lang %s quiet\n' % ('vi' if vi else 'en')); os.replace(CMD + '.tmp', CMD)   # the engine consumes the command file
@@ -42,17 +42,17 @@ def restore_settings():
         if v is None: d.pop(k, None)
         else: d[k] = v
     _saved.clear(); write_settings(d)
-GLib.set_prgname('VikeyLiveTest')   # the window's X11 class, for the excluded-app and per-app cases
-subprocess.run(['ibus', 'engine', 'vikey'], check=False); time.sleep(0.8)   # IBus drops the global engine when the last client goes away
+GLib.set_prgname('LightKeyLiveTest')   # the window's X11 class, for the excluded-app and per-app cases
+subprocess.run(['ibus', 'engine', 'lightkey'], check=False); time.sleep(0.8)   # IBus drops the global engine when the last client goes away
 class App(Gtk.Application):
-    def __init__(self): super().__init__(application_id='app.vikey.LiveTest'); self.results = []
+    def __init__(self): super().__init__(application_id='app.lightkey.LiveTest'); self.results = []
     def do_activate(self):
-        self.win = Gtk.ApplicationWindow(application=self, title='VikeyLiveTest'); self.win.set_default_size(600, 120)
+        self.win = Gtk.ApplicationWindow(application=self, title='LightKeyLiveTest'); self.win.set_default_size(600, 120)
         self.entry = Gtk.Entry(); self.win.set_child(self.entry); self.win.present()
         GLib.timeout_add(800, self.run_cases)
     def run_cases(self):
-        xdo('search', '--sync', '--name', 'VikeyLiveTest', 'windowraise'); time.sleep(0.3)
-        xdo('search', '--sync', '--name', 'VikeyLiveTest', 'mousemove', '--window', '%1', '300', '60', 'click', '1'); time.sleep(0.5)   # a real click gives the window the focus under mutter
+        xdo('search', '--sync', '--name', 'LightKeyLiveTest', 'windowraise'); time.sleep(0.3)
+        xdo('search', '--sync', '--name', 'LightKeyLiveTest', 'mousemove', '--window', '%1', '300', '60', 'click', '1'); time.sleep(0.5)   # a real click gives the window the focus under mutter
         self.entry.grab_focus()   # the click alone left the entry without the keyboard focus: the smoke keys then landed in the first case
         for _ in range(10): time.sleep(0.05); GLib.MainContext.default().iteration(False)
         xdo('type', '--delay', '30', 'ok')

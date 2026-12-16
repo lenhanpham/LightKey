@@ -1,4 +1,4 @@
-package app.vikey.ime
+package app.lightkey.ime
 
 /** English contractions typed without the apostrophe ("dont" → "don't", "Ill" → "I'll"), fixed at the end of the word
  *  like the system keyboard. Only words that are not English words themselves ("were", "well", "its" stay; "lets" only with

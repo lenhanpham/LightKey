@@ -1,7 +1,7 @@
 import SwiftUI
 
 @main
-struct VikeyApp: App {
+struct LightKeyApp: App {
     init() { VKSettings.register() }
     var body: some Scene {
         WindowGroup { RootView() }
@@ -20,9 +20,9 @@ struct RootView: View {
                 OnboardingView { didOnboard = true }
             }
         }
-        // The keyboard's nudge: vikey://review (the App Store's review page). Its mic: vikey://dictate.
+        // The keyboard's nudge: lightkey://review (the App Store's review page). Its mic: lightkey://dictate.
         .onOpenURL { url in
-            if url.scheme == "vikey", url.host == "dictate" { dictation.openedFromKeyboard() }
+            if url.scheme == "lightkey", url.host == "dictate" { dictation.openedFromKeyboard() }
             else { ReviewPrompt.handle(url, openURL: openURL) }
         }
         .sheet(isPresented: $dictation.showScreen) { DictationScreen() }

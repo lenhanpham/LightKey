@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Score Vikey's Vietnamese bar (no Apple side: Tony, "Apple word suggestion for vn is also bad"):
+"""Score LightKey's Vietnamese bar (no Apple side: Tony, "Apple word suggestion for vn is also bad"):
 
-    score_vi.py CASES_VI.json VIKEY.jsonl
-Cases from vikey-data lm_vi/make_cases_vi.py, Vikey's bar from vikey_run.sh with TEST_RUNNER_MODE=vi.
+    score_vi.py CASES_VI.json LIGHTKEY.jsonl
+Cases from lightkey-data lm_vi/make_cases_vi.py, LightKey's bar from lightkey_run.sh with TEST_RUNNER_MODE=vi.
 For each kind (part: a syllable's keys cut short; next: after a space), how often the syllable typed next is in
 the bar (offered) and is its first word (first). Compared NFC, case-blind.
 """

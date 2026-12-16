@@ -1,4 +1,4 @@
-# Contributing to Vikey
+# Contributing to LightKey
 
 Thanks for helping. Bug fixes, new features and new platforms are all welcome.
 
@@ -24,7 +24,7 @@ understand the change and have tested it yourself, the same as code you typed by
 |---|---|---|
 | Typing rules (Telex, auto switch, spelling) | `Tools/autoswitch/rules/rules.tsv`, and a decision in `DECISIONS.md` for a new rule | `Tools/autoswitch/check.sh` |
 | macOS text replacement | `Tools/macos/` | `bash Tools/macos/check.sh` |
-| iOS keyboard | `iOS/Tests/` | `cd iOS && xcodegen generate && xcodebuild test -project VikeyiOS.xcodeproj -scheme Vikey -destination 'platform=iOS Simulator,name=iPhone 17'` |
+| iOS keyboard | `iOS/Tests/` | `cd iOS && xcodegen generate && xcodebuild test -project LightKeyiOS.xcodeproj -scheme LightKey -destination 'platform=iOS Simulator,name=iPhone 17'` |
 | Android keyboard | `Android/Tests/` | see `Android/README.md` |
 | Linux | `Linux/Tests/` | `bash Linux/check.sh` |
 | Windows | `Windows/Tests/` | `pwsh Windows/check.ps1` |
@@ -37,4 +37,4 @@ results changed and why.
 
 - The tests for the parts you touched pass on your machine (CI runs them too).
 - No secrets, keys or personal data in the code or the screenshots.
-- Vikey is GPL-3.0. By contributing, you agree your code is released under the same license.
+- LightKey is GPL-3.0. By contributing, you agree your code is released under the same license.

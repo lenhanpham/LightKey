@@ -7,7 +7,7 @@
 #include <string>
 #include <vector>
 
-using vikey::emoji_usage::State;
+using lightkey::emoji_usage::State;
 
 static std::vector<std::wstring> pool() {
     return State::split(L"😂 ❤️ 😍 🥰 😭 👍 🙏 😊 🔥 😘 🤣 🥺 😅 🎉 💕 😁 🙂 😉 🤔 👏 😎 💪 ✨ 😢 🙌 💯 😆 🤗 😴 👌 💖 🐎 🍜 ☕ 🌸 🎂 😡 🤦 🙄 😳 "

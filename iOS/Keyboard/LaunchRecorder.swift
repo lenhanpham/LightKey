@@ -12,7 +12,7 @@ import Foundation
 /// - each batch becomes its own file in the folder, written whole (atomically) and named after the batch, then the
 ///   batch is deleted. A move cut off anywhere leaves the batch, and sending it again rewrites the same file.
 enum LaunchRecorder {
-    private static let queue = DispatchQueue(label: "vikey.launchlog", qos: .utility)
+    private static let queue = DispatchQueue(label: "lightkey.launchlog", qos: .utility)
     private static var openings = 0
     /// Off under XCTest: the keyboard tests open hundreds of keyboards, and the simulator lets them write the app group.
     private static let on = NSClassFromString("XCTestCase") == nil
@@ -20,7 +20,7 @@ enum LaunchRecorder {
     static let liveURL: URL? = VKLaunchLogPath().map { URL(fileURLWithPath: String(cString: $0)) }
     static let sharedFolder: URL? = LaunchLog.folder
 
-    /// Vikey's controller is loading (loadView).
+    /// LightKey's controller is loading (loadView).
     static func loading() {
         let v = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?"
         let b = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "?"
