@@ -1,0 +1,70 @@
+name: Release Windows and Linux
+# Trigger from Actions -> "Release Windows and Linux" -> Run workflow.
+# Reads the version from project.yml (or checks an optional version input), creates the v<version>
+# release/tag, builds Windows and Linux binaries through the reusable workflows, and uploads the
+# installers, portable zips, .deb, .rpm and pacman packages to that release.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to release (must match MARKETING_VERSION in project.yml; leave blank to use project.yml)"
+        required: false
+        default: ""
+permissions:
+  contents: write
+concurrency:
+  group: release-desktop
+  cancel-in-progress: false
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      version: ${{ steps.release.outputs.version }}
+      tag: ${{ steps.release.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate version and ensure the GitHub release exists
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          VER=$(grep -E '^[[:space:]]*MARKETING_VERSION:' project.yml | head -1 | sed -E 's/.*"([^"]+)".*/\1/')
+          [ -n "$VER" ] || { echo "Could not read MARKETING_VERSION from project.yml"; exit 1; }
+          INPUT="${INPUT_VERSION#v}"
+          if [ -n "$INPUT" ] && [ "$INPUT" != "$VER" ]; then
+            echo "Input version '$INPUT' does not match MARKETING_VERSION '$VER' in project.yml."
+            exit 1
+          fi
+          if ! printf '%s' "$VER" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "Invalid version '$VER' (expected X.Y.Z)."
+            exit 1
+          fi
+          TAG="v$VER"
+          echo "version=$VER" >> "$GITHUB_OUTPUT"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release $TAG already exists; its assets will be replaced by this run."
+          else
+            NOTES="$RUNNER_TEMP/release-notes.md"
+            sed -n "/<!-- release $VER -->/,/<!-- \/release -->/p" site/pages/changelog.html \
+              | grep -v '<h2>\|<!--' | sed 's/<li>/- /; s/<[^>]*>//g' | sed '/^[[:space:]]*$/d' > "$NOTES" || true
+            if [ ! -s "$NOTES" ]; then printf 'LightKey %s\n' "$VER" > "$NOTES"; fi
+            gh release create "$TAG" --target "$GITHUB_SHA" --title "LightKey $VER" --notes-file "$NOTES"
+          fi
+  windows:
+    needs: prepare
+    uses: ./.github/workflows/windows.yml
+    with:
+      release_tag: ${{ needs.prepare.outputs.tag }}
+    secrets:
+      CERTUM_EMAIL: ${{ secrets.CERTUM_EMAIL }}
+      CERTUM_OTP: ${{ secrets.CERTUM_OTP }}
+  linux:
+    needs: prepare
+    uses: ./.github/workflows/linux.yml
+    with:
+      release_tag: ${{ needs.prepare.outputs.tag }}

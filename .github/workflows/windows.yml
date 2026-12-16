@@ -11,6 +11,17 @@ on:
       release_tag:
         description: "Existing GitHub release tag to package for and upload to (e.g. v1.0.14)"
         required: false
+  workflow_call:
+    inputs:
+      release_tag:
+        description: "GitHub release tag to package for and upload to (e.g. v1.0.35)"
+        required: true
+        type: string
+    secrets:
+      CERTUM_EMAIL:
+        required: false
+      CERTUM_OTP:
+        required: false
 jobs:
   engine:
     strategy:
