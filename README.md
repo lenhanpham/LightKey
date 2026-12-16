@@ -1,8 +1,24 @@
-# LightKey
+<p align="center">
+  <a href="https://github.com/lenhanpham/LightKey">
+    <picture>
+      <img src="site-shots/lightkey.png" alt="LightKey"  style="width: 50%;">
+    </picture>
+  </a>
+</p>
+<p align="center">
+  <a href="https://en.cppreference.com/w/cpp/17">
+    <img src="https://img.shields.io/badge/C%2B%2B-17-blue.svg" alt="C++17">
+  </a>
+  <a href="./LICENSE">
+    <img src="https://img.shields.io/badge/License-GPL--3.0-green.svg" alt="License">
+  </a>
+  <a href="https://github.com/lenhanpham/LightKey/actions/workflows/engine-rules.yml">
+    <img src="https://github.com/lenhanpham/LightKey/actions/workflows/engine-rules.yml/badge.svg" alt="Build Status">
+  </a>
+</p>
 
-Vietnamese typing for macOS, Windows, Linux, iOS and Android that switches between Vietnamese and English for you.
 
-LightKey was born to reduce memory use in the Windows version (13 MB reduced to 2 MB of RAM). LightKey preserves all features of ViKey below but maintains 1/10 memory use.
+**LightKey** is Vietnamese typing keyboard for macOS, Windows, Linux, iOS and Android that switches between Vietnamese and English for you. LightKey was born to have a really optinized Vietnamse typing engine while it have most of smart and convinient features of a Vietnamese typing keyboard.
 
 ## Features
 
