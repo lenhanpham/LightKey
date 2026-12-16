@@ -56,3 +56,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always() && (github.event_name == 'pull_request' || github.ref == 'refs/heads/main')
         with: { name: ios-log, path: ios-tests.log, retention-days: 7, if-no-files-found: ignore }
+      - name: Keep the full iOS log when the tests fail
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with: { name: ios-failure-log, path: ios.log, retention-days: 7, if-no-files-found: ignore }

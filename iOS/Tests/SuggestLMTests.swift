@@ -140,7 +140,7 @@ final class SuggestLMTests: XCTestCase {
         XCTAssertFalse(SuggestLM.readyEN || SuggestLM.readyVI)
         vc.viewDidAppear(false)
         let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in SuggestLM.readyEN && SuggestLM.readyVI }, object: nil)
-        wait(for: [ready], timeout: 10)
+        wait(for: [ready], timeout: TestTiming.modelWarmUp)
         vc.updateSuggestions()
         let cells = vc.keyboardViewForTests.suggestions.map(\.text)
         XCTAssertTrue(cells.dropFirst().allSatisfy { $0.hasPrefix("resi") } && cells.count == 3, "\(cells)")   // the model's ways to finish it
@@ -159,7 +159,7 @@ final class SuggestLMTests: XCTestCase {
         var first = 0, second = 0
         SuggestLM.warmUp(vietnameseFirst: true) { first += 1 }
         SuggestLM.warmUp(vietnameseFirst: false) { second += 1 }
-        let end = Date().addingTimeInterval(10)
+        let end = Date().addingTimeInterval(TestTiming.modelWarmUp)
         while !(SuggestLM.readyEN && SuggestLM.readyVI) && Date() < end { RunLoop.main.run(until: Date().addingTimeInterval(0.02)) }
         XCTAssertTrue(SuggestLM.readyEN && SuggestLM.readyVI)
         XCTAssertEqual(first, 2); XCTAssertEqual(second, 2)   // once per language

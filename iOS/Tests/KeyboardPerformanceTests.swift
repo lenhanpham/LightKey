@@ -283,11 +283,18 @@ final class KeyboardPerformanceTests: XCTestCase {
                 XCTAssertLessThan(r, 0.05, "\(f.lastPathComponent): \(Int(r * 100))% read while the keyboard opened (language \(lang))")
             }
             XCTAssertFalse(SuggestLM.readyEN || SuggestLM.readyVI)
-            // once it shows, they're paged in off the main thread and the strip uses them
+            // once it shows, they're paged in off the main thread and the strip uses them (a cold CI simulator can
+            // take much longer than a dev Mac to read the ~65 MB of models)
             vc.viewDidAppear(false)
-            waitFor({ SuggestLM.readyEN && SuggestLM.readyVI }, timeout: 10)
-            XCTAssertTrue(SuggestLM.readyEN && SuggestLM.readyVI, "the models never became ready")
-            XCTAssertTrue(files.allSatisfy { resident($0) > 0.9 }, "\(files.map { resident($0) })")
+            waitFor({ SuggestLM.readyEN && SuggestLM.readyVI }, timeout: TestTiming.modelWarmUp)
+            let ready = SuggestLM.readyEN && SuggestLM.readyVI
+            XCTAssertTrue(ready, "the models never became ready in \(Int(TestTiming.modelWarmUp)) s")
+            if ready {
+                let shares = files.map { resident($0) }
+                let report = zip(files.map(\.lastPathComponent), shares)
+                    .map { "\($0.0): \(Int($0.1 * 100))%" }.joined(separator: ", ")
+                XCTAssertTrue(shares.allSatisfy { $0 > 0.9 }, report)
+            }
             vc.viewWillDisappear(false)
         }
     }
@@ -353,8 +360,7 @@ final class KeyboardPerformanceTests: XCTestCase {
     /// Shared CI machines differ a lot in speed (the same code measured 297 to 2782 µs per key there, and 973 at
     /// best of 5): the best of a few runs drops noise (it only ever adds time), and on CI the limit only catches a
     /// gross slowdown. The real lock is the local limit, run on the dev Mac before every ship.
-    private static let onCI = ProcessInfo.processInfo.environment["LIGHTKEY_CI"] != nil
-    private static func limit(_ us: Double) -> Double { onCI ? us * 10 : us }
+    private static func limit(_ us: Double) -> Double { TestTiming.onCI ? us * 10 : us }
     private func bestOf(_ runs: Int, _ measure: () -> Double) -> Double { (0..<runs).map { _ in measure() }.min()! }
 
     func testTimePerKey() {
@@ -449,7 +455,7 @@ final class KeyboardPerformanceTests: XCTestCase {
         }
         print(String(format: "touch (English): mean %.0f us, worst %.0f us", total / Double(n), worst))
         XCTAssertLessThan(total / Double(n), Self.limit(150), "mean touch time (debug build)")
-        if !Self.onCI { XCTAssertLessThan(worst, 1500, "slowest touch (debug build)") }   // CI can preempt one call
+        if !TestTiming.onCI { XCTAssertLessThan(worst, 1500, "slowest touch (debug build)") }   // CI can preempt one call
     }
 
     /// Vietnamese mid-word, a touch goes by TapModel with the next Telex key's chances (SuggestLM.nextKeys, read
@@ -482,7 +488,7 @@ final class KeyboardPerformanceTests: XCTestCase {
         times.sort()
         print(String(format: "touch (Vietnamese): mean %.0f us, p90 %.0f us, worst %.0f us; strip + next key's chances, worst %.0f us", total / Double(n), times[times.count * 9 / 10], worst, between))
         XCTAssertLessThan(total / Double(n), Self.limit(150), "mean touch time (debug build)")
-        if !Self.onCI { XCTAssertLessThan(worst, 1500, "slowest touch (debug build)") }   // CI can preempt one call
+        if !TestTiming.onCI { XCTAssertLessThan(worst, 1500, "slowest touch (debug build)") }   // CI can preempt one call
     }
 
     /// Two thumbs overlapping: the previous key is finished inside the new touch, before anything runs between keys.
