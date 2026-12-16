@@ -1,0 +1,244 @@
+# Engine rules, each pinned to the decision in DECISIONS.md that created it.
+# Tests run with Vikey's app defaults (spell check on, restore-if-invalid on, modern tone placement).
+# rule	start(1=VN,0=EN)	keys ('<'=Backspace, '|'=Enter)	expected text	final lang	why
+D5.1	1	err	err	0	doubled tone key in VN mode switches to English (both letters stay: err is a word, D19)
+D5.1	1	boss 	boss 	0	doubled tone key keeps both letters
+D5.1	1	the issue is sorry error 	the issue is sorry error 	0	doubled-letter English words come out whole
+D5.1	1	as 	á 	1	a single tone key is normal Telex, no switch
+D5.2	1	more 	more 	0	raw keys m-o-r-e are English and mỏe is not a real syllable: restore + English
+D5.2	1	moer 	moẻ 	1	m-o-e-r is the odd Vietnamese mỏe: key order matters, stays Vietnamese
+D5.2	1	server 	server 	0	English word mangled by Telex is restored
+D5.2	1	car 	cả 	1	ambiguous (real word both ways) and the Vietnamese reading is common: stays Vietnamese
+D5.2	1	too 	tô 	1	common Vietnamese word (tô) is never switched away from
+D5.2	1	this 	thí 	1	alone, thí stays Vietnamese (only context can change it, see D8.1)
+D5.2	1	the best test must pass 	the best test must pass 	0	English much more common than the rare Vietnamese reading
+D5.2	1	tooi ddi hocj owr truwowngf ddaij hocj 	tôi đi học ở trường đại học 	1	plain Vietnamese never switches
+D5.2	1	khoer khoong 	khoẻ không 	1	plain Vietnamese never switches
+D5.3	0	treen 	trên 	1	not English + real syllable after Telex replay: convert + Vietnamese
+D5.3	0	truowfng 	trường 	1	modifiers can be anywhere
+D5.3	0	truongwf 	trường 	1	modifiers can be anywhere
+D5.3	0	truwownfg 	trường 	1	modifiers can be anywhere
+D5.3	0	Truowfng Sa 	Trường Sa 	1	capital first letter is fine
+D5.3	0	con ban an 	con ban an 	0	words that look the same in both modes never trigger
+D5.3	0	the theme of rust and axis 	the theme of rust and axis 	0	real English words are never converted (theme/thêm, rust/rút)
+D5.3	0	i must trust the rest of the list 	i must trust the rest of the list 	0	real English words are never converted
+D5.3	0	car been 	car been 	0	real English words are never converted (cả, bên)
+D5.3	0	USA EST IRS 	USA EST IRS 	0	two or more capitals: acronyms and identifiers stay as typed
+D5.3	0	hes dont wanna go 	hes dont wanna go 	0	chat shorthand without apostrophes is English
+D5.3	0	ok vaayj thi mai gaawpj nhes|	ok vậy thi mai gặp nhé|	1	Enter ends a word
+D5.3	0	abc123 treen 	abc123 trên 	1	a word mixed with digits is skipped, the next one still counts
+D5.3	0	tre<<<treen 	trên 	1	Backspace inside a word is followed
+D5.3	0	lan<wsm 	lắm 	1	typo fixed inside the word still converts
+D5.3	0	tre<<treen 	ttreen 	0	edited into an unknown word: no conversion
+D5.3	1	xin err treen a<<s	xin err trến	1	Backspace after an auto switch reopens the word it converted, not one from before the switch (was trín)
+D5.4	1	deploy leen server nhes 	deploy lên server nhé 	1	mixed sentence flips word by word (VN start)
+D5.4	0	deploy leen server nhes 	deploy lên server nhé 	1	mixed sentence flips word by word (EN start)
+D5.4	1	anh owi, mai minh ddi uoongs cafe nhes. 	anh ơi, mai minh đi uống cafe nhé. 	1	loanword in a Vietnamese sentence switches out and back
+D6	0	var x 	var x 	0	programming words are English (Tony's report: var)
+D6	1	var x 	vả x 	1	in VN mode var stays vả: code words don't beat Vietnamese there
+D6	0	const deps refs uri 	const deps refs uri 	0	programming words are English
+D6	0	git push origin main 	git push origin main 	0	programming words are English
+D6	0	obj.dir os.path.dirs 	obj.dir os.path.dirs 	0	identifier guard: text after . _ - / is never touched
+D6	0	my_dir ok 	my_dir ok 	0	identifier guard
+D6	0	image.gif nginx.conf 	image.gif nginx.conf 	0	identifier guard protects file names
+D6	1	tooi nghix gif ddos 	tôi nghĩ gì đó 	1	gif standalone types gì
+D8.1	1	this makes sense 	this makes sense 	0	look-back: thí fixed to this once English is certain (Tony's report)
+D8.1	1	last week i lost my test, it is the best 	last week i lost my test, it is the best 	0	look-back fixes lát -> last
+D8.1	0	check mail cos theer 	check mail có thể 	1	look-back the other way: cos -> có
+D8.1	0	nos theer 	nó thể 	1	look-back the other way: nos -> nó
+D8.1	0	cors gif 	có gì 	1	look-back: the common Vietnamese phrase wins
+D8.1	1	carm own 	cảm ơn 	1	EN start: carm converts, then own types ơn
+D8.1	1	this tooib makes 	thí tooib makes 	1	look-back stops at a word put back as typed: tooib is not ambiguous, so thí is not next to makes
+D8.1	1	last tooib week 	lát tooib week 	0	same when the later word switches by itself: week must not delete through tooib
+D8.2	1	cais testflight build 	cái testflight build 	0	unknown foreign word (not Vietnamese, not in the English list) restores + English
+D8.2	1	analytics dashboard 	analytics dashboard 	0	unknown foreign word restores
+D8.2	1	getSmartSwitchKeySaveDataFromApp 	getSmartSwitchKeySaveDataFromApp 	0	32 keys, the most the engine keeps: still restores
+D8.2	1	getSmartSwitchKeySaveDataFromApps 	gétmartSwitchKeySaveDataFromApps 	1	33+ keys: the first ones are gone, so the word stays as Telex made it (restoring lost its g, or typed it twice: #13)
+D8.2	1	windowsSubsystemForLinuxSettings 	ưindowsSubsystemForLinuxSettings 	1	32 letters on screen: more than the apps delete in one go, so it stays (was typed twice on Mac, Windows, Linux)
+D9	1	tooi thicsh lanwm 	tôi thích lanwm 	1	Vietnamese typo (has ă/â/ơ/ư/đ marks) never switches the language (shown as typed keys: D10 restore-if-invalid is on)
+D10	1	khoongg 	khoongg 	1	an invalid word is kept as typed keys without switching (restore-if-invalid, on by default); stays Vietnamese
+D10	1	windoows 	windoows 	0	a multi-syllable invalid word counts as a foreign word: kept as typed, switches to English
+D10	1	x.getSmartSwitchKeySaveDataFromApps 	x.gétmartSwitchKeySaveDataFromApps 	1	restore-if-invalid has the same limit (was x.etSmartSwitch...)
+D13	1	this makes 	this makes 	0	an English-only word right after an ambiguous one ("thí") switches at once and fixes it (Tony)
+D13	1	tooi thaays bee app bij loix 	tôi thấy bê app bị lõi 	1	Vietnamese followed by a tech word does not switch (the earlier word is not ambiguous enough)
+D14	1	trang web" 	trang web" 	0	a closing double quote ends the word like a comma: an English word is put back before it (Tony: "ưeb")
+D14	1	doesn't 	doesn't 	0	an apostrophe ends the word: a contraction stem (does+n) switches to English (Tony: "doén't")
+D14	1	it isn't 	it isn't 	0	is+n contraction stem switches
+D14	1	chuwx 'tieesng' nhes 	chữ 'tiếng' nhé 	1	a Vietnamese word in single quotes stays Vietnamese
+D14	1	tooi bans 'nhaf' 	tôi bán 'nhà' 	1	a common Vietnamese word before a quote stays Vietnamese
+D17	1	tomorrow 	tomorrow 	0	a doubled tone key puts the whole word back to the typed keys, not just the tone (was "tômrrow")
+D17	1	surprise 	surprise 	0	same: "surprrise" before
+D17	1	express 	express 	0	same: "êpss" before
+D17	1	weren't 	weren't 	0	a w-vowel that loses its ư is written as a letter, never an empty character (text vanished before)
+D18	1	mixx 	mix 	0	tie "mĩ" fixed by pressing x again: at the end of the word, the extra x goes if "mixx" is not English but "mix" is (Tony)
+D18	1	mixxer 	mixer 	0	the fix also works when the word goes on after the doubled key
+D18	1	err 	err 	0	both presses stay when they make an English word (D8)
+D18	1	boss 	boss 	0	both presses stay: boss
+D18	1	seemed 	seemed 	0	a key Telex dropped ("eee" undo) counts for the English check: seemed, not "semed"
+D18	1	cheese, 	cheese, 	0	same before a comma: cheese, not "chees"
+D18	1	aaa 	aa 	1	typing a vowel three times is still Telex for two ("aa"), no switch
+D19	1	verr 	ver 	0	doubled tone key gives Telex's "ver" like other input methods; both letters only when they make an English word (Tony)
+D19	1	terrible 	terrible 	0	shows "ter" mid-word, the end of the word restores the double letter: terrible
+D19	1	sorry 	sorry 	0	same: sorry
+D19	1	issue 	issue 	0	same: issue
+D19	1	bijj 	bij 	0	a Vietnamese typo with a doubled tone key gives the familiar Telex result, not "bijj"
+D20	1	(this create 	(this create 	0	after an opening ( the next word is a whole word: look-back fixes "(thí create" (Tony)
+D20	1	"this create 	"this create 	0	same after an opening "
+D20	1	(tooi ddi 	(tôi đi 	1	Vietnamese in parentheses stays Vietnamese
+D22	0	Hey guys, cos ai ddi khoong 	Hey guys, có ai đi không 	1	EN mode: a tie converts when the Vietnamese reading is 10x+ more common (có vs cos) (Tony, option A)
+D22	0	crypto nos volatile 	crypto nó volatile 	1	same: nó vs nos
+D22	0	the theme of rust 	the theme of rust 	0	but never right after a clearly English word (D5.3 kept)
+D22	0	video call cos 	video call cos 	0	same: cos after "call" stays English
+D22	1	video call this 	video call this 	0	VN mode: a tie leaning English (3x+) right after a clearly English word goes English ("thí" -> this)
+D23	1	NAS 	NAS 	0	2+ capitals that Telex made into a rare or invalid syllable: an acronym, keys put back (NÁ -> NAS)
+D23	1	ASUS 	ASUS 	0	same with a doubled tone key: the capitals keep both presses
+D23	1	VDDV HDDND 	VĐV HĐND 	1	Vietnamese acronyms with only đ changed stay Vietnamese
+D23	1	Wi-Fi 	Wi-Fi 	0	before a hyphen, a rare w-word ("Ưi") starts an English compound
+D23	1	now-ron 	nơ-ron 	1	Vietnamese loanword syllables with hyphens stay (nơ-ron)
+D23	0	TOOI DDI HOCJ 	TÔI ĐI HỌC 	1	EN mode, Caps Lock Vietnamese: inside a run of capitals, all-caps words convert to common syllables
+D23	0	USA EST 	USA EST 	0	all-caps English or rare readings never convert
+D23	0	HW 	HW 	0	a lone all-caps word (not in a run of capitals) never converts
+D27	1	deepseek 	deepseek 	0	a foreign word restored as typed gets back the keys Telex undid on the way (not deepsek)
+D27	1	DeepSeek 	DeepSeek 	0	same with capitals
+D27	1	web(	web(	0	"(" right after a word ends it
+D27	1	ddc 	đc 	1	đ shorthand (đc, đt, đk) is Vietnamese (chat frequencies)
+D27	0	ddc 	đc 	1	and switches from English
+D27	1	con NAS 	con NAS 	0	an all-caps word right after a lowercase word is an acronym even if the syllable is used in chat (ná)
+D27	1	meme 	meme 	0	English used in Vietnamese chat (en_extra)
+D27	1	xin visa 	xin visa 	0	a formal-only syllable (vía) loses to the English word people mean
+D28	0	aj 	ạ 	1	"aj" is no English word (subtitle junk): the particle ạ, also after English ("esports ạ")
+D30	1	cho con bus 	cho con bú 	1	word pairs: bú follows "con" far more often than bus
+D30	1	ddi xe bus 	đi xe bus 	0	"xe bus" is a common pair: English
+D30	0	the bus 	the bus 	0	"the bus" stays English
+D30	1	owr been 	ở bên 	1	"ở bên" (Vietnamese), not "been"
+D30	1	sang mix 	sang mĩ 	1	"sang mĩ" (to the US)
+D30	1	cachs mix ddoof 	cách mix đồ 	1	"cách mix" (how to mix outfits): English word inside Vietnamese
+D33	1	mua 1casi 	mua 1cái 	1	digits after a space start a new word: Telex works on the letters after them
+D33	1	abc1def 	abc1def 	1	digits glued to letters: a code, left alone
+D33	1	sacj 2w 	sạc 2w 	1	a lone w right after a digit is a unit (W), not ư
+D33	1	1#abc #wa 	1abc ưa 	1	a switch is a fresh start: the digit from before it doesn't make the next w a unit (was wa)
+D33	1	1err treen wa 	1err trên ưa 	1	same after auto switches out and back (was wa)
+D34	0	test cos work 	test có work 	0	a word pair that is clearly Vietnamese (10x) beats D22 ("right after an English word, a tie stays English")
+D35	1	vaof office its nhaats 	vào office ít nhất 	1	look-forward: a word put back to English flips to Vietnamese when the next word makes it clear (ít nhất)
+D39	1	ddi DDaf Nawngx 	đi Đà Nẵng 	1	DD is one letter (Đ): a word starting with it has one capital, not an acronym (DDR, DDoS keep two)
+D39	0	DDR4 DDoS 	DDR4 DDoS 	0	the D39 Đ rule keeps real acronyms
+D40	1	see you owr DDaf Nawngx 	see you ở Đà Nẵng 	1	"sê" is not a Vietnamese word (Tony): see stays English
+D41	0	THOONG 	THÔNG 	1	a lone all-caps word marked as Telex (doubled vowel, w after a vowel) converts in English mode
+D41	0	THUOWNGF VIEETJ 	THƯỜNG VIỆT 	1	the same, two words
+D41	0	HW IRS USA NASA 	HW IRS USA NASA 	0	unmarked acronyms stay as typed
+D42	1	e lieen heej been ASL 	e liên hệ bên ASL 	0	an acronym put back to its keys does not flip the word before it (bên ASL, not been ASL)
+D42	1	been USA 	bên USA 	0	the same with an acronym that is an English word
+D48	1	la voiws os 	la với ó 	1	lowercase os in Vietnamese is ó (Tony); OS the acronym is typed in caps
+D48	0	the os is 	the os is 	0	in English, os stays
+D48	1	my os is linux 	my os is linux 	0	an English sentence keeps os
+D49	1	xin #hello#<s	xin hells	1	after a switch, Backspace never reopens a word from before it (Tony: gave "xin heín")
+D49	1	xin #hello# <<s	xin hells	1	the same over a space
+D49	1	tooi ddi hocj <s	tôi đi hóc	1	without a switch, Backspace still goes back into the last word
+D50	1	cos<o 	co 	1	Backspace on a toned letter takes its keys too: retyping o gives co, not coo
+D50	1	sex <<e 	se 	1	the same with a tone typed last
+D50	1	toans<n 	toán 	1	a tone on a letter that stays is kept
+D51	1	th{}if 	thì 	1	← then → back inside a word: the engine still knows the word ({ } = ← →)
+D51	1	tru{{}}owcs 	trước 	1	two steps away and back
+D51	0	meeting th{}if 	meeting thì 	1	English mode: the word buffer survives the round trip too, so the space still converts it
+D51	1	tu{##}ows	tuớ	1	a switch while away (# = ⌥Z, here there and back) forgets the kept word: → brings nothing back
+D51	1	tu{#@#}ows	tuớ	1	switch, click in English, switch back: → still brings nothing back
+D51	0	meeting th{@}if 	meeting thif 	0	English mode: a click while away (@) forgets the word buffer, so the space doesn't convert "thif"
+D51	0	meeting th{##}if 	meeting thif 	0	English mode: and so does a switch there and back
+D51	0	meeting th{x<}if 	meeting thif 	0	English mode: so does a key typed while away, even if deleted again
+D52	1	wr -	ử -	1	a hyphen after a space is not part of the word before it (gave "wr wr-")
+D52	1	ab isw	ab iứ	1	the tone moving onto a just-added ư deletes only the letters of the word (the space before it stayed; gave "abiứ")
+D52	1	ab irw	ab iử	1	the same with hỏi
+D53	1	lamf zaayj 	làm zậy 	1	teencode (on by default): z for d, a known teencode word
+D53	1	mai thi goyf 	mai thi gòy 	1	teencode: open "oy" with huyền
+D53	1	thiks banj 	thík bạn 	1	teencode: k after i
+D53	1	zui zer 	zui zẻ 	1	teencode: z words
+D53	1	zero 	zero 	0	not a teencode word: an English word stays English ("zẻo" is not in the dictionary)
+D53	1	the zoo 	the zoo 	0	a tie in English context stays English
+D53	1	ddi zoo ddaay 	đi zô đây 	1	the same tie in Vietnamese context is teencode
+D53	1	look 	look 	0	k only after i or ư: look never becomes lôk
+D53	1	oxy 	oxy 	0	oy only with huyền: oxy stays
+D57	1	vieejt.<nam 	vieetjnam 	1	Backspace over punctuation brings back the word with its keys: nothing typed before is lost
+D57	1	too.<b 	toob 	1	the restored word keeps its letters when the next word restores
+D57	1	vieejt.< nam 	việt nam 	1	Backspace over punctuation, then a space: the word stays
+D57	1	VIEEJT.<NAM 	VIEETJNAM 	1	a Caps Lock word brought back keeps its capitals: the rebuilt vowel and tone keys too (was VIEeTjNAM)
+D57	1	VIEEJT <NAM 	VIEETJNAM 	0	the same over a space (was VIEeTjNAM)
+D57	1	Vieejt.<nam 	Vieetjnam 	1	a capitalised word: only its first letter comes back as a capital
+D57	1	toottoottoottoottoottoottoottoottoot.<x 	tôttoottoottoottoottoottoottoottootx 	1	a word too long for the key list comes back as it was: never replaced by part of its keys
+D56	1	[ 	ơ 	1	Telex (the default style): a lone [ is ơ
+D56	1	] 	ư 	1	Telex: a lone ] is ư
+D56	1	w 	ư 	1	Telex: a lone w is ư
+D58	1	docs 	docs 	0	docs (documentation) in Vietnamese mode stays English (X report, Tony)
+D58	1	xem docs nhes 	xem docs nhé 	1	docs in a Vietnamese sentence
+D58	1	nois docs 	nói dóc 	1	"nói dóc" (to lie) still converts
+D19	1	currentState 	currentState 	0	restore consumed tone key in a lowerCamelCase identifier
+D19	1	currentValue 	currentValue 	0	same identifier shape with a different suffix
+D19	1	dessert 	dessert 	0	keep the typed English word when deleting a letter also gives an English word
+D19	1	mousse 	mousse 	0	do not change one valid English spelling into another after Telex undo
+D19	1	mirrorless 	mirrorless 	0	restore literal keys for a multi-syllable word missing from the dictionary
+OOV-LITERAL	1	Sapa 	Sapa 	0	preserve a multi-syllable literal when the Telex rendering is unlisted
+OOV-LITERAL	1	Momo 	Momo 	0	same structural policy for lowercase or uppercase names
+OOV-LITERAL	1	mawca 	mâc 	1	explicit Telex modifier in an unlisted typo remains Vietnamese
+OOV-LITERAL	1	buwowng 	bương 	1	an unlisted syllable with explicit modifiers remains Vietnamese
+OOV-LITERAL	1	rieetj 	riệt 	1	keep an uncommon Vietnamese syllable
+OOV-LITERAL	1	chijt 	chịt 	1	keep an uncommon Vietnamese syllable with a tone
+OOV-LITERAL	1	hopoj 	hộp 	1	late circumflex modifier
+OOV-LITERAL	1	been Momo 	bên Momo 	0	a new literal name cannot justify rewriting the preceding Vietnamese word
+OOV-LITERAL	1	cuar Sapa 	của Sapa 	0	restore an unknown name without changing the preceding word
+OOV-LITERAL	1	This Samsung TV 	This Samsung TV 	0	keep existing lookback when spelling already provides English evidence
+OOV-LITERAL	1	buwowNg 	bươNg 	1	internal capitals must not bypass an explicit Telex w modifier
+OOV-LITERAL	1	rieeTj 	riệT 	1	internal capitals must not bypass a doubled vowel modifier
+D19	1	currentWindow 	currentWindow 	0	doubled-key literal restoration still accepts an internal capital with w
+OOV-LITERAL	1	hiszuf 	hìu 	1	tone removal between vowels is not a literal-word boundary
+OOV-LITERAL	1	hiszuf,	hìu,	1	same tone edit before punctuation
+OOV-LITERAL	1	hiszuf|	hìu|	1	same tone edit before Enter
+OOV-LITERAL	1	hiszuf <	hìu	1	Backspace after the boundary keeps the edited Vietnamese syllable
+OOV-LITERAL	1	amazing 	amazing 	0	a recognized English word containing z still restores
+OOV-LITERAL	1	organize 	organize 	0	known English restoration with z remains unchanged
+OOV-LITERAL	1	pizza 	pizza 	1	literal z letters remain in the output
+OOV-LITERAL	1	azure 	azure 	1	z between vowels is retained when it is a literal letter
+D19	1	curarize 	curarize 	0	z remains literal evidence after a doubled-key switch to English
+D19	1	Curarize 	Curarize 	0	z remains literal evidence after a doubled-key switch to English
+D19	1	deferrize 	deferrize 	0	z remains literal evidence after a doubled-key switch to English
+D19	1	Deferrize 	Deferrize 	0	z remains literal evidence after a doubled-key switch to English
+D19	1	horrorize 	horrorize 	0	z remains literal evidence after a doubled-key switch to English
+D19	1	Horrorize 	Horrorize 	0	z remains literal evidence after a doubled-key switch to English
+D19	1	mirrorize 	mirrorize 	0	z remains literal evidence after a doubled-key switch to English
+D19	1	Mirrorize 	Mirrorize 	0	z remains literal evidence after a doubled-key switch to English
+D19	1	sarrazin 	sarrazin 	0	z remains literal evidence after a doubled-key switch to English
+D19	1	Sarrazin 	Sarrazin 	0	z remains literal evidence after a doubled-key switch to English
+D19	1	sororize 	sororize 	0	z remains literal evidence after a doubled-key switch to English
+D19	1	Sororize 	Sororize 	0	z remains literal evidence after a doubled-key switch to English
+D19	1	terrazzo 	terrazzo 	0	z remains literal evidence after a doubled-key switch to English
+D19	1	Terrazzo 	Terrazzo 	0	z remains literal evidence after a doubled-key switch to English
+D19	1	terrorizer 	terrorizer 	0	z remains literal evidence after a doubled-key switch to English
+D19	1	Terrorizer 	Terrorizer 	0	z remains literal evidence after a doubled-key switch to English
+D60	0	this get resets 	this get resets 	0	EN mode: resets is a real form of an English word (SCOWL), though the frequency list has only reset; never rêts (Tony's report)
+D60	1	resets 	resets 	0	VN mode: the doubled s ends as the English word, not reets (D19: the dictionary decides at the end)
+D60	1	resizes 	resizes 	0	plural/verb forms the frequency list misses are English
+D60	1	quests 	quests 	0	quests, not quets
+D60	1	chi phis 	chi phí 	1	never when the letters are a Vietnamese word: phis (Greek letters) is phí
+D60	0	chi phis 	chi phí 	1	same in EN mode
+D60	1	thans 	thán 	1	a guessed form that isn't a real English word stays Vietnamese
+D60	0	crypto nos volatile 	crypto nó volatile 	1	words already in the frequency list keep their own score: D22's nos -> nó stays
+D62	0	ver|	ver|	0	Enter sends what's on screen: no fix at Enter (Chrome address bar: "ver" + Enter must open the highlighted vercel.com)
+D62	0	ver |	vẻ |	1	a space before Enter still fixes the word
+D62	0	ver.|	vẻ.|	1	so does a dot
+D62	0	data team lamf|	data team lamf|	0	English mode: the last word stays as typed at Enter
+D62	0	data team lamf |	data team làm |	1	a space first, then Enter
+D62	0	ddi|	ddi|	0	no conversion at Enter, even for a common Vietnamese word
+D62	1	push|	púh|	1	Vietnamese mode: no restore to English at Enter either
+D62	1	push |	push |	0	a space first, then Enter
+D62	1	discussion|	dícussion|	1	the same for a long English word
+D62	1	choeeuf|	choêù|	1	no restore-if-wrong-spelling at Enter
+D69	1	his his 	hí hí 	1	a word typed twice: real text doubles "hí" ~11x more than "his", so both go Vietnamese
+D69	1	his his his 	hí hí hí 	1	the same word again right after stays Vietnamese
+D69	1	hes hes 	hé hé 	1	the other laugh
+D69	1	em his his nhes 	em hí hí nhé 	1	in a sentence
+D69	1	his name 	his name 	0	once, "his" is still English
+D69	1	yes yes 	yes yes 	0	real text doubles English "yes" more: stays English
+D69	1	test test 	test test 	0	so does "test"
+D69	0	his his 	his his 	0	typed in English mode: stays as typed
+D69	1	his his {}his 	hí hí hí 	1	← → back to the same spot: the word after still repeats (like the look-back words, D51)
+D69	1	his his {his 	hí hí his 	0	typed after moving away (← only): no repeat, "his" is English again
+D69	1	his his <,	hí hí,	1	Backspace over the space and a comma: the repeated word stays Vietnamese
+D69	1	his his <<<<<<his 	his 	0	Backspace through both words: a lone "his" is English again

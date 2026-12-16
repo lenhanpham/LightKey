@@ -1,0 +1,742 @@
+{
+ "sourceLanguage": "vi",
+ "strings": {
+  "Hãy chọn trong một đoạn" : {
+   "localizations" : {
+    "en" : {
+     "stringUnit" : {
+      "state" : "translated",
+      "value" : "Select one paragraph"
+     }
+    },
+    "vi" : {
+     "stringUnit" : {
+      "state" : "translated",
+      "value" : "Hãy chọn trong một đoạn"
+     }
+    }
+   }
+  },
+  "Không sửa được · Thử lại" : {
+   "localizations" : {
+    "en" : {
+     "stringUnit" : {
+      "state" : "translated",
+      "value" : "Couldn't fix · Retry"
+     }
+    },
+    "vi" : {
+     "stringUnit" : {
+      "state" : "translated",
+      "value" : "Không sửa được · Thử lại"
+     }
+    }
+   }
+  },
+  "Đoạn quá dài để sửa" : {
+   "localizations" : {
+    "en" : {
+     "stringUnit" : {
+      "state" : "translated",
+      "value" : "Too long to proofread"
+     }
+    },
+    "vi" : {
+     "stringUnit" : {
+      "state" : "translated",
+      "value" : "Đoạn quá dài để sửa"
+     }
+    }
+   }
+  },
+  "Sửa lỗi" : {
+   "localizations" : {
+    "en" : {
+     "stringUnit" : {
+      "state" : "translated",
+      "value" : "Proofread"
+     }
+    },
+    "vi" : {
+     "stringUnit" : {
+      "state" : "translated",
+      "value" : "Sửa lỗi"
+     }
+    }
+   }
+  },
+  "Đang sửa…" : {
+   "localizations" : {
+    "en" : {
+     "stringUnit" : {
+      "state" : "translated",
+      "value" : "Fixing…"
+     }
+    },
+    "vi" : {
+     "stringUnit" : {
+      "state" : "translated",
+      "value" : "Đang sửa…"
+     }
+    }
+   }
+  },
+  "Không có lỗi ✓" : {
+   "localizations" : {
+    "en" : {
+     "stringUnit" : {
+      "state" : "translated",
+      "value" : "No mistakes ✓"
+     }
+    },
+    "vi" : {
+     "stringUnit" : {
+      "state" : "translated",
+      "value" : "Không có lỗi ✓"
+     }
+    }
+   }
+  },
+  "Hoàn tác" : {
+   "localizations" : {
+    "en" : {
+     "stringUnit" : {
+      "state" : "translated",
+      "value" : "Undo"
+     }
+    },
+    "vi" : {
+     "stringUnit" : {
+      "state" : "translated",
+      "value" : "Hoàn tác"
+     }
+    }
+   }
+  },
+  "Đang kiểm tra…" : {
+   "localizations" : {
+    "en" : {
+     "stringUnit" : {
+      "state" : "translated",
+      "value" : "Checking…"
+     }
+    },
+    "vi" : {
+     "stringUnit" : {
+      "state" : "translated",
+      "value" : "Đang kiểm tra…"
+     }
+    }
+   }
+  },
+  "Bản đã sửa" : {
+   "localizations" : {
+    "en" : {
+     "stringUnit" : {
+      "state" : "translated",
+      "value" : "Corrected"
+     }
+    },
+    "vi" : {
+     "stringUnit" : {
+      "state" : "translated",
+      "value" : "Bản đã sửa"
+     }
+    }
+   }
+  },
+  "Huỷ" : {
+   "localizations" : {
+    "en" : {
+     "stringUnit" : {
+      "state" : "translated",
+      "value" : "Cancel"
+     }
+    },
+    "vi" : {
+     "stringUnit" : {
+      "state" : "translated",
+      "value" : "Huỷ"
+     }
+    }
+   }
+  },
+  "Áp dụng" : {
+   "localizations" : {
+    "en" : {
+     "stringUnit" : {
+      "state" : "translated",
+      "value" : "Apply"
+     }
+    },
+    "vi" : {
+     "stringUnit" : {
+      "state" : "translated",
+      "value" : "Áp dụng"
+     }
+    }
+   }
+  },
+  "Đi": {
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "go"
+     }
+    },
+    "vi": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Đi"
+     }
+    }
+   }
+  },
+  "Tìm": {
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "search"
+     }
+    },
+    "vi": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Tìm"
+     }
+    }
+   }
+  },
+  "Gửi": {
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "send"
+     }
+    },
+    "vi": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Gửi"
+     }
+    }
+   }
+  },
+  "Xong": {
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "done"
+     }
+    },
+    "vi": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Xong"
+     }
+    }
+   }
+  },
+  "Tiếp": {
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "next"
+     }
+    },
+    "vi": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Tiếp"
+     }
+    }
+   }
+  },
+  "Tham gia": {
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "join"
+     }
+    },
+    "vi": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Tham gia"
+     }
+    }
+   }
+  },
+  "Chỉ đường": {
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "route"
+     }
+    },
+    "vi": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Chỉ đường"
+     }
+    }
+   }
+  },
+  "Tiếp tục": {
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "continue"
+     }
+    },
+    "vi": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Tiếp tục"
+     }
+    }
+   }
+  },
+  "Gõ để xem thông số": {
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Type to see diagnostics"
+     }
+    },
+    "vi": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Gõ để xem thông số"
+     }
+    }
+   }
+  },
+  "Bố cục bàn phím" : {
+   "localizations" : {
+    "en" : {
+     "stringUnit" : {
+      "state" : "translated",
+      "value" : "Keyboard layout"
+     }
+    },
+    "vi" : {
+     "stringUnit" : {
+      "state" : "translated",
+      "value" : "Bố cục bàn phím"
+     }
+    }
+   }
+  },
+  "Đầy đủ" : {
+   "localizations" : {
+    "en" : {
+     "stringUnit" : {
+      "state" : "translated",
+      "value" : "Full"
+     }
+    },
+    "vi" : {
+     "stringUnit" : {
+      "state" : "translated",
+      "value" : "Đầy đủ"
+     }
+    }
+   }
+  },
+  "Tách đôi" : {
+   "localizations" : {
+    "en" : {
+     "stringUnit" : {
+      "state" : "translated",
+      "value" : "Split"
+     }
+    },
+    "vi" : {
+     "stringUnit" : {
+      "state" : "translated",
+      "value" : "Tách đôi"
+     }
+    }
+   }
+  },
+  "Chưa có khoá OpenAI. Thêm khoá trong ứng dụng Vikey." : {
+   "localizations" : {
+    "en" : {
+     "stringUnit" : {
+      "state" : "translated",
+      "value" : "No OpenAI key yet. Add one in the Vikey app."
+     }
+    },
+    "vi" : {
+     "stringUnit" : {
+      "state" : "translated",
+      "value" : "Chưa có khoá OpenAI. Thêm khoá trong ứng dụng Vikey."
+     }
+    }
+   }
+  },
+  "Chưa nghe được" : {
+   "localizations" : {
+    "en" : {
+     "stringUnit" : {
+      "state" : "translated",
+      "value" : "Couldn't Listen"
+     }
+    },
+    "vi" : {
+     "stringUnit" : {
+      "state" : "translated",
+      "value" : "Chưa nghe được"
+     }
+    }
+   }
+  },
+  "Cần Truy cập đầy đủ" : {
+   "localizations" : {
+    "en" : {
+     "stringUnit" : {
+      "state" : "translated",
+      "value" : "Full Access Needed"
+     }
+    },
+    "vi" : {
+     "stringUnit" : {
+      "state" : "translated",
+      "value" : "Cần Truy cập đầy đủ"
+     }
+    }
+   }
+  },
+  "Hãy nói…" : {
+   "localizations" : {
+    "en" : {
+     "stringUnit" : {
+      "state" : "translated",
+      "value" : "Start speaking…"
+     }
+    },
+    "vi" : {
+     "stringUnit" : {
+      "state" : "translated",
+      "value" : "Hãy nói…"
+     }
+    }
+   }
+  },
+  "Khoá OpenAI không đúng. Kiểm tra lại trong ứng dụng Vikey." : {
+   "localizations" : {
+    "en" : {
+     "stringUnit" : {
+      "state" : "translated",
+      "value" : "The OpenAI key didn't work. Check it in the Vikey app."
+     }
+    },
+    "vi" : {
+     "stringUnit" : {
+      "state" : "translated",
+      "value" : "Khoá OpenAI không đúng. Kiểm tra lại trong ứng dụng Vikey."
+     }
+    }
+   }
+  },
+  "Không kết nối được OpenAI. Kiểm tra mạng rồi thử lại." : {
+   "localizations" : {
+    "en" : {
+     "stringUnit" : {
+      "state" : "translated",
+      "value" : "Couldn't reach OpenAI. Check your connection and try again."
+     }
+    },
+    "vi" : {
+     "stringUnit" : {
+      "state" : "translated",
+      "value" : "Không kết nối được OpenAI. Kiểm tra mạng rồi thử lại."
+     }
+    }
+   }
+  },
+  "Mất kết nối với ứng dụng Vikey. Chạm micro để thử lại." : {
+   "localizations" : {
+    "en" : {
+     "stringUnit" : {
+      "state" : "translated",
+      "value" : "Lost touch with the Vikey app. Tap the mic to try again."
+     }
+    },
+    "vi" : {
+     "stringUnit" : {
+      "state" : "translated",
+      "value" : "Mất kết nối với ứng dụng Vikey. Chạm micro để thử lại."
+     }
+    }
+   }
+  },
+  "Mở Vikey" : {
+   "localizations" : {
+    "en" : {
+     "stringUnit" : {
+      "state" : "translated",
+      "value" : "Open Vikey"
+     }
+    },
+    "vi" : {
+     "stringUnit" : {
+      "state" : "translated",
+      "value" : "Mở Vikey"
+     }
+    }
+   }
+  },
+  "Nhập bằng giọng nói" : {
+   "localizations" : {
+    "en" : {
+     "stringUnit" : {
+      "state" : "translated",
+      "value" : "Voice Typing"
+     }
+    },
+    "vi" : {
+     "stringUnit" : {
+      "state" : "translated",
+      "value" : "Nhập bằng giọng nói"
+     }
+    }
+   }
+  },
+  "OpenAI báo lỗi: %@" : {
+   "localizations" : {
+    "en" : {
+     "stringUnit" : {
+      "state" : "translated",
+      "value" : "OpenAI error: %@"
+     }
+    },
+    "vi" : {
+     "stringUnit" : {
+      "state" : "translated",
+      "value" : "OpenAI báo lỗi: %@"
+     }
+    }
+   }
+  },
+  "Vikey chưa được dùng micro. Bật trong Cài đặt › Vikey." : {
+   "localizations" : {
+    "en" : {
+     "stringUnit" : {
+      "state" : "translated",
+      "value" : "Vikey can't use the microphone. Turn it on in Settings › Vikey."
+     }
+    },
+    "vi" : {
+     "stringUnit" : {
+      "state" : "translated",
+      "value" : "Vikey chưa được dùng micro. Bật trong Cài đặt › Vikey."
+     }
+    }
+   }
+  },
+  "Vikey mở ra để bật micro. Chạm ◀ ở góc trên bên trái để quay lại đây và nói." : {
+   "localizations" : {
+    "en" : {
+     "stringUnit" : {
+      "state" : "translated",
+      "value" : "Vikey opens to turn on the mic. Tap ◀ in the top-left corner to come back here and speak."
+     }
+    },
+    "vi" : {
+     "stringUnit" : {
+      "state" : "translated",
+      "value" : "Vikey mở ra để bật micro. Chạm ◀ ở góc trên bên trái để quay lại đây và nói."
+     }
+    }
+   }
+  },
+  "dictation.done" : {
+   "localizations" : {
+    "en" : {
+     "stringUnit" : {
+      "state" : "translated",
+      "value" : "Done"
+     }
+    },
+    "vi" : {
+     "stringUnit" : {
+      "state" : "translated",
+      "value" : "Xong"
+     }
+    }
+   }
+  },
+  "Đang bật micro…" : {
+   "localizations" : {
+    "en" : {
+     "stringUnit" : {
+      "state" : "translated",
+      "value" : "Starting the mic…"
+     }
+    },
+    "vi" : {
+     "stringUnit" : {
+      "state" : "translated",
+      "value" : "Đang bật micro…"
+     }
+    }
+   }
+  },
+  "Đang hoàn tất…" : {
+   "localizations" : {
+    "en" : {
+     "stringUnit" : {
+      "state" : "translated",
+      "value" : "Finishing…"
+     }
+    },
+    "vi" : {
+     "stringUnit" : {
+      "state" : "translated",
+      "value" : "Đang hoàn tất…"
+     }
+    }
+   }
+  },
+  "Đang kết nối…" : {
+   "localizations" : {
+    "en" : {
+     "stringUnit" : {
+      "state" : "translated",
+      "value" : "Connecting…"
+     }
+    },
+    "vi" : {
+     "stringUnit" : {
+      "state" : "translated",
+      "value" : "Đang kết nối…"
+     }
+    }
+   }
+  },
+  "Đang mở Vikey…" : {
+   "localizations" : {
+    "en" : {
+     "stringUnit" : {
+      "state" : "translated",
+      "value" : "Opening Vikey…"
+     }
+    },
+    "vi" : {
+     "stringUnit" : {
+      "state" : "translated",
+      "value" : "Đang mở Vikey…"
+     }
+    }
+   }
+  },
+  "Đang nghe" : {
+   "localizations" : {
+    "en" : {
+     "stringUnit" : {
+      "state" : "translated",
+      "value" : "Listening"
+     }
+    },
+    "vi" : {
+     "stringUnit" : {
+      "state" : "translated",
+      "value" : "Đang nghe"
+     }
+    }
+   }
+  },
+  "Đóng" : {
+   "localizations" : {
+    "en" : {
+     "stringUnit" : {
+      "state" : "translated",
+      "value" : "Close"
+     }
+    },
+    "vi" : {
+     "stringUnit" : {
+      "state" : "translated",
+      "value" : "Đóng"
+     }
+    }
+   }
+  },
+  "Để nói thay vì gõ, bật Cho phép Truy cập đầy đủ: Cài đặt › Vikey › Bàn phím. Bàn phím không bao giờ gửi chữ bạn gõ ra khỏi máy." : {
+   "localizations" : {
+    "en" : {
+     "stringUnit" : {
+      "state" : "translated",
+      "value" : "To speak instead of typing, turn on Allow Full Access: Settings › Vikey › Keyboards. The keyboard never sends what you type off your phone."
+     }
+    },
+    "vi" : {
+     "stringUnit" : {
+      "state" : "translated",
+      "value" : "Để nói thay vì gõ, bật Cho phép Truy cập đầy đủ: Cài đặt › Vikey › Bàn phím. Bàn phím không bao giờ gửi chữ bạn gõ ra khỏi máy."
+     }
+    }
+   }
+  },
+  "Chữ bạn vừa nói" : {
+   "localizations" : {
+    "en" : {
+     "stringUnit" : {
+      "state" : "translated",
+      "value" : "Your Dictation"
+     }
+    },
+    "vi" : {
+     "stringUnit" : {
+      "state" : "translated",
+      "value" : "Chữ bạn vừa nói"
+     }
+    }
+   }
+  },
+  "Chèn" : {
+   "localizations" : {
+    "en" : {
+     "stringUnit" : {
+      "state" : "translated",
+      "value" : "Insert"
+     }
+    },
+    "vi" : {
+     "stringUnit" : {
+      "state" : "translated",
+      "value" : "Chèn"
+     }
+    }
+   }
+  },
+  "Không mở được ứng dụng Vikey. Chạm micro để thử lại." : {
+   "localizations" : {
+    "en" : {
+     "stringUnit" : {
+      "state" : "translated",
+      "value" : "Couldn't open the Vikey app. Tap the mic to try again."
+     }
+    },
+    "vi" : {
+     "stringUnit" : {
+      "state" : "translated",
+      "value" : "Không mở được ứng dụng Vikey. Chạm micro để thử lại."
+     }
+    }
+   }
+  }
+ },
+ "version": "1.0"
+}

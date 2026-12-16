@@ -1,0 +1,22 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    "NSMicrophoneUsageDescription": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vikey listens when you tap the mic on the Vikey keyboard and turns your speech into text with OpenAI."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vikey nghe khi bạn chạm micro trên bàn phím Vikey và dùng OpenAI để chuyển giọng nói thành chữ."
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}
