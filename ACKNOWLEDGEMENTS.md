@@ -4,6 +4,7 @@ LightKey is built on the code and data below. The app contains only word statist
 
 ## Code
 
+- [ViKey](https://github.com/tonyminibot/Vikey), Tony Dinh (GPL-3.0)
 - [OpenKey](https://github.com/tuyenvm/OpenKey), Tuyen Mai (GPL-3.0)
 - [Sparkle](https://sparkle-project.org), Sparkle Project (MIT)
 - [TweetNaCl](https://tweetnacl.cr.yp.to), Daniel J. Bernstein et al. (public domain), Windows update signature check
