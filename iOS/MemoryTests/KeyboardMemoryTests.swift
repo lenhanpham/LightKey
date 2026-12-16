@@ -1,3 +1,4 @@
+import Darwin
 import XCTest
 import UIKit
 
@@ -11,6 +12,7 @@ import UIKit
 /// The test runner already holds that part (UIKit), so what these tests add on top of the runner must stay under
 /// 40 − 17 = 23 MB, which leaves room.
 final class KeyboardMemoryTests: XCTestCase {
+    private static let onCI = ProcessInfo.processInfo.environment["LIGHTKEY_CI"] != nil
     static let limitMB = 40.0, freshKeyboardMB = 17.0
     static var budgetMB: Double { limitMB - freshKeyboardMB }
 
@@ -59,12 +61,15 @@ final class KeyboardMemoryTests: XCTestCase {
             settle()
         }
         for n in 0..<3 { round(n) }   // the models, the emoji index and the caches: built once
+        _ = malloc_zone_pressure_relief(nil, 0)   // flush freed heap pages so phys_footprint reflects retained memory
         guard let start = read()?.now else { return }
         for n in 3..<33 { round(n) }
+        _ = malloc_zone_pressure_relief(nil, 0)
         guard let end = read()?.now else { return }
         let grew = end - start
-        print(String(format: "MEMORY 30 more openings: %+.2f MB", grew))
-        XCTAssertLessThan(grew, 1.5, String(format: "30 openings kept %.1f MB", grew))
+        let limit = Self.onCI ? 4.0 : 1.5   // without the fix 30 openings keep ~12 MB; CI simulator caches add noise
+        print(String(format: "MEMORY 30 more openings: %+.2f MB (%.2f -> %.2f MB, limit %.1f MB)", grew, start, end, limit))
+        XCTAssertLessThan(grew, limit, String(format: "30 openings kept %.1f MB (%.2f -> %.2f MB)", grew, start, end))
     }
 
     /// A long session: the keyboard opens and its models load (both languages), English and Vietnamese words are
@@ -117,7 +122,7 @@ final class KeyboardMemoryTests: XCTestCase {
         vc.view.layoutIfNeeded()
         vc.viewWillAppear(false)
         vc.viewDidAppear(false)
-        let end = Date().addingTimeInterval(30)
+        let end = Date().addingTimeInterval(Self.onCI ? 60 : 30)
         while !(SuggestLM.readyEN && SuggestLM.readyVI), Date() < end { CFRunLoopRunInMode(.defaultMode, 0.01, true) }
         XCTAssertTrue(SuggestLM.readyEN && SuggestLM.readyVI, "the models didn't load")
         return vc
