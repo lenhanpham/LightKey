@@ -1,6 +1,6 @@
 # LightKey decisions log
 
-Product decisions for LightKey (tonyminibot/LightKey, based on OpenKey by Tuyen Mai), written as user stories.
+Product decisions for LightKey (lenhanpham/LightKey, based on ViKey by Tony Dinh), written as user stories.
 Each entry records what was asked, what was decided, and its status. Newest first.
 
 Status values: **Shipped** (in a build Tony has), **Agreed** (decided, not built yet), **Rejected**.
@@ -1018,7 +1018,7 @@ He approved Otto's suggested cuts and added: "gõ tắt: remove".
 **Decisions**
 
 - **Name.**
-  - Repo: tonyminibot/LightKey.
+  - Repo: lenhanpham/LightKey.
   - App: LightKey.
   - Bundle ID: com.devuap.lightkey.
   - Core: LightKeyCore.

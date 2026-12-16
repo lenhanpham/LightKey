@@ -5,7 +5,7 @@ set -e
 cd "$(dirname "$0")/../.."
 # site/downloads is not in git: fetch any file release.json points to that this checkout lacks, so a deploy
 # from any worktree never drops another platform's download
-python3 - <<'PY' | while read -r tag f; do gh release download "$tag" -R tonyminibot/LightKey -p "$f" -D site/downloads --clobber; done
+python3 - <<'PY' | while read -r tag f; do gh release download "$tag" -R lenhanpham/LightKey -p "$f" -D site/downloads --clobber; done
 import json, os, re
 def urls(o):
     if isinstance(o, dict):

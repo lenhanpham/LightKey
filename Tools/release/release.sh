@@ -91,7 +91,7 @@ NOTES=$(sed -n "/<!-- release $VER -->/,/<!-- \/release -->/p" site/pages/change
 python3 Tools/release/appcast.py mac "$VER" "$BUILD" "https://lightkey.app/downloads/LightKey-$VER.dmg" "$SIG" "$NOTES"
 setopt null_glob; for old in site/downloads/LightKey-*.dmg; do [ "$old" = "site/downloads/LightKey-$VER.dmg" ] || rm "$old"; done
 git add project.yml site/release.json site/appcast.xml && git commit -q -m "Release $VER" && git push -q origin main
-gh release create "v$VER" "$DMG" -R tonyminibot/LightKey --title "LightKey $VER" --notes-file <(sed -n "/<!-- release $VER -->/,/<!-- \/release -->/p" site/pages/changelog.html | sed 's/<li>/- /; s/<[^>]*>//g' | sed '/^\s*$/d') 2>/dev/null \
-  || gh release create "v$VER" "$DMG" -R tonyminibot/LightKey --title "LightKey $VER" --notes "LightKey $VER"
+gh release create "v$VER" "$DMG" -R lenhanpham/LightKey --title "LightKey $VER" --notes-file <(sed -n "/<!-- release $VER -->/,/<!-- \/release -->/p" site/pages/changelog.html | sed 's/<li>/- /; s/<[^>]*>//g' | sed '/^\s*$/d') 2>/dev/null \
+  || gh release create "v$VER" "$DMG" -R lenhanpham/LightKey --title "LightKey $VER" --notes "LightKey $VER"
 Tools/release/deploy_site.sh
 echo "==> done: https://lightkey.app"

@@ -153,7 +153,7 @@ enum AboutPanel {
         add(" của Tuyen Mai\nMã nguồn mở theo giấy phép GPL-3.0\n\n")
         add("lightkey.app", link: "https://lightkey.app")
         add("  ·  ")
-        add("GitHub", link: "https://github.com/tonyminibot/LightKey")
+        add("GitHub", link: "https://github.com/lenhanpham/LightKey")
         add("  ·  ")
         add("Ghi nhận", link: "https://lightkey.app/acknowledgements")
         NSApp.orderFrontStandardAboutPanel(options: [.credits: credits, .applicationName: "LightKey"])

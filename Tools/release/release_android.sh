@@ -9,7 +9,7 @@ set -e
 VER=${1:?usage: release.sh --android <version>}
 cd "$(dirname "$0")/../.."
 PV=$(grep MARKETING_VERSION project.yml | grep -o '"[^"]*"' | tr -d '"'); [ "$PV" = "$VER" ] || { echo "project.yml is at $PV, not $VER"; exit 1; }
-REPO=tonyminibot/LightKey
+REPO=lenhanpham/LightKey
 APK="LightKey-$VER.apk"
 echo "==> waiting for $APK on v$VER"
 for i in $(seq 1 60); do
