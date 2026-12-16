@@ -2,9 +2,7 @@
 
 Vietnamese typing for macOS, Windows, Linux, iOS and Android that switches between Vietnamese and English for you.
 
-LightKey was born to reduce memory use in the Windows version (13 MB reduced to 2 MB of RAM).
-
-LightKey preserves all features of ViKey but maintains 1/10 memory use.
+LightKey was born to reduce memory use in the Windows version (13 MB reduced to 2 MB of RAM). LightKey preserves all features of ViKey below but maintains 1/10 memory use.
 
 ## Features
 
@@ -53,4 +51,4 @@ before and after, and add test cases. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License and credits
 
-LightKey is created by [Tony Dinh](https://tonydinh.com) (Đinh Quang Trung, [@trungdq88](https://github.com/trungdq88)). Free and open source under GPL-3.0. See [LICENSE](LICENSE); based on [OpenKey](https://github.com/tuyenvm/OpenKey) by Tuyen Mai.
+LightKey is created based on ViKey. ViKey is a fork of OpenKey and developed by [Tony Dinh](https://tonydinh.com) (Đinh Quang Trung, [@trungdq88](https://github.com/trungdq88)). Free and open source under GPL-3.0. See [LICENSE](LICENSE); based on [OpenKey](https://github.com/tuyenvm/OpenKey) by Tuyen Mai.
