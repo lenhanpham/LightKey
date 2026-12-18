@@ -135,9 +135,10 @@ final class DictationTests: XCTestCase {
         var opened = 0
         d.openApp = { opened += 1 }
         d.tapMic(fullAccess: true)
-        let e = expectation(description: "opened")
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { e.fulfill() }
-        wait(for: [e], timeout: 2)
+        XCTAssertEqual(opened, 0, "not before the app had its chance to answer")
+        // poll instead of a fixed 0.6 s sleep: the keyboard's 0.4 s timer can fire late on a busy CI simulator
+        let end = Date().addingTimeInterval(TestTiming.asyncAnswer)
+        while opened == 0 && Date() < end { RunLoop.main.run(until: Date().addingTimeInterval(0.02)) }
         XCTAssertEqual(opened, 1)
         XCTAssertEqual(app.requests, 1)
         XCTAssertEqual(d.show, .opening)

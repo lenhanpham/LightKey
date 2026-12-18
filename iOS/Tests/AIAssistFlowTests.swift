@@ -24,10 +24,10 @@ final class AIAssistFlowTests: XCTestCase {
         for ch in s { vc.keyboard(sender, didTap: ch == " " ? .space : .char(String(ch).lowercased())) }
     }
     /// Lets the queued strip update and the model's (stubbed) answer land.
-    /// With a condition, waits up to 10 s for it (CI machines are slow: the word check alone waits 0.3 s first);
-    /// without one, just lets the queued work run.
+    /// With a condition, waits up to 10 s for it (30 s on CI: shared simulators are slow, and the word check alone
+    /// waits 0.3 s first); without one, just lets the queued work run.
     private func settle(_ until: (() -> Bool)? = nil, timeout: TimeInterval? = nil) {
-        let end = Date().addingTimeInterval(timeout ?? (until == nil ? 0.5 : 10))
+        let end = Date().addingTimeInterval(timeout ?? (until == nil ? 0.5 : TestTiming.asyncAnswer))
         let until = until ?? { false }
         repeat { RunLoop.main.run(until: Date().addingTimeInterval(0.02)) } while !until() && Date() < end
     }
@@ -196,8 +196,10 @@ final class AIAssistFlowTests: XCTestCase {
         p.text = "two wrds and other text"; p.cursor = 0
         select(p, vc, "two wrds")
         settle { vc.aiStateForTests == .text("two wrds", .ready) }
+        XCTAssertEqual(vc.aiStateForTests, .text("two wrds", .ready), "proofread offered for the selection")
         vc.keyboard(sender, pickSuggestion: 0)
         settle { vc.proofreadPanelForTests != nil }
+        XCTAssertNotNil(vc.proofreadPanelForTests, "preview never appeared (stubbed answer late or dropped)")
         XCTAssertTrue(vc.keyboardViewForTests.isHidden, "the preview takes the whole keyboard")
         select(p, vc, "other text")
         XCTAssertNil(vc.proofreadPanelForTests)
