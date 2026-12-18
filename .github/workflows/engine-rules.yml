@@ -5,6 +5,34 @@ on:
   push:
   pull_request:
 jobs:
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      linux: ${{ steps.filter.outputs.linux }}
+      windows: ${{ steps.filter.outputs.windows }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - id: filter
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [ -z "$BASE" ] || [ "$BASE" = "0000000000000000000000000000000000000000" ] || ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+            echo "linux=true" >> "$GITHUB_OUTPUT"
+            echo "windows=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          CHANGED=$(git diff --name-only "$BASE...HEAD")
+          if printf '%s\n' "$CHANGED" | grep -qE '^(Engine/|Tools/autoswitch/|Linux/|\.github/workflows/(linux|engine-rules)\.yml$)'; then
+            echo "linux=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "linux=false" >> "$GITHUB_OUTPUT"
+          fi
+          if printf '%s\n' "$CHANGED" | grep -qE '^(Engine/|Tools/autoswitch/|Windows/|\.github/workflows/(windows|engine-rules)\.yml$)'; then
+            echo "windows=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "windows=false" >> "$GITHUB_OUTPUT"
+          fi
   check:
     runs-on: macos-latest
     steps:
@@ -60,3 +88,96 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v4
         with: { name: ios-failure-log, path: ios.log, retention-days: 7, if-no-files-found: ignore }
+
+  linux:
+    needs: changes
+    if: needs.changes.outputs.linux == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-latest
+            arch: x64
+          - runner: ubuntu-24.04-arm
+            arch: arm64
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tools
+        run: sudo apt-get update -q && sudo apt-get install -y -q ninja-build cmake g++ python3 rpm libarchive-tools zstd libibus-1.0-dev libx11-dev libgtk-4-dev libadwaita-1-dev libfontconfig-dev
+      - name: Engine lock (rule cases, golden, Telex lock, driver parity, perf)
+        run: bash Linux/check.sh
+      - name: Build IBus engine + settings app, package .deb and .rpm
+        if: hashFiles('Linux/ibus/CMakeLists.txt') != ''
+        run: |
+          cmake -S Linux -B Linux/build -G Ninja -DCMAKE_BUILD_TYPE=Release -DLIGHTKEY_IBUS=ON
+          cmake --build Linux/build
+          cd Linux/build && cpack -G DEB && cpack -G RPM && ls -la ./*.deb ./*.rpm
+      - name: Build Arch Linux (pacman) package from the .deb
+        if: hashFiles('Linux/ibus/CMakeLists.txt') != ''
+        run: |
+          sh Linux/packaging/make-pacman.sh Linux/build/lightkey_*.deb Linux/build
+          ls -la Linux/build/*.pkg.tar.zst
+      - name: Check the pacman package (pacman -Qip in an Arch container)
+        if: hashFiles('Linux/ibus/CMakeLists.txt') != '' && matrix.arch == 'x64'
+        run: docker run --rm -v "$PWD/Linux/build:/pkg:ro" archlinux:latest sh -c 'pacman -Qip /pkg/*.pkg.tar.zst'
+
+  windows:
+    needs: changes
+    if: needs.changes.outputs.windows == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: windows-latest
+            arch: x64
+          - runner: windows-11-arm
+            arch: arm64
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: ${{ matrix.arch }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install Ninja
+        run: choco install ninja -y --no-progress
+        shell: pwsh
+      - name: Engine lock (rule cases, golden, Telex lock, driver parity, perf)
+        run: pwsh Windows/check.ps1
+        shell: pwsh
+      - name: Build app (version from project.yml, like the Mac app)
+        if: hashFiles('Windows/App/CMakeLists.txt') != ''
+        run: |
+          $ver = (Select-String -Path project.yml -Pattern 'MARKETING_VERSION: "([^"]+)"').Matches[0].Groups[1].Value
+          "LIGHTKEY_VERSION=$ver" >> $env:GITHUB_ENV
+          cmake -S Windows -B Windows/build -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build Windows/build --config Release --target lightkey
+        shell: pwsh
+
+  # Single gatekeeper job for branch protection ("build-and-test")
+  build-and-test:
+    needs: [changes, check, app, ios, linux, windows]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify all checks passed
+        run: |
+          ok() { [ "$1" = "success" ]; }
+          ok_or_skipped() { [ "$1" = "success" ] || [ "$1" = "skipped" ]; }
+          if ! ok "${{ needs.changes.result }}" || \
+             ! ok "${{ needs.check.result }}" || \
+             ! ok "${{ needs.app.result }}" || \
+             ! ok "${{ needs.ios.result }}" || \
+             ! ok_or_skipped "${{ needs.linux.result }}" || \
+             ! ok_or_skipped "${{ needs.windows.result }}"; then
+            echo "changes: ${{ needs.changes.result }}"
+            echo "check:   ${{ needs.check.result }}"
+            echo "app:     ${{ needs.app.result }}"
+            echo "ios:     ${{ needs.ios.result }}"
+            echo "linux:   ${{ needs.linux.result }}"
+            echo "windows: ${{ needs.windows.result }}"
+            exit 1
+          fi

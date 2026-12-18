@@ -1,11 +1,7 @@
 name: windows
 on:
   push:
-    branches: [windows, main]
     tags: ['v*']
-    paths: [Engine/**, Tools/autoswitch/**, Windows/**, .github/workflows/windows.yml]
-  pull_request:
-    paths: [Engine/**, Tools/autoswitch/**, Windows/**, .github/workflows/windows.yml]
   workflow_dispatch:
     inputs:
       release_tag:
@@ -15,7 +11,8 @@ on:
     inputs:
       release_tag:
         description: "GitHub release tag to package for and upload to (e.g. v1.0.35)"
-        required: true
+        required: false
+        default: ''
         type: string
     secrets:
       CERTUM_EMAIL:

@@ -1,11 +1,7 @@
 name: linux
 on:
   push:
-    branches: [linux, main]
     tags: ['v*']
-    paths: [Engine/**, Tools/autoswitch/**, Linux/**, .github/workflows/linux.yml]
-  pull_request:
-    paths: [Engine/**, Tools/autoswitch/**, Linux/**, .github/workflows/linux.yml]
   workflow_dispatch:
     inputs:
       release_tag:
@@ -15,7 +11,8 @@ on:
     inputs:
       release_tag:
         description: "GitHub release tag to upload the packages to (e.g. v1.0.35)"
-        required: true
+        required: false
+        default: ''
         type: string
 jobs:
   engine:
@@ -31,7 +28,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Tools
-        run: sudo apt-get update -q && sudo apt-get install -y -q ninja-build cmake g++ python3 rpm libarchive-tools zstd libibus-1.0-dev libx11-dev libgtk-4-dev libadwaita-1-dev libgstreamer1.0-dev libfontconfig-dev
+        run: sudo apt-get update -q && sudo apt-get install -y -q ninja-build cmake g++ python3 rpm libarchive-tools zstd libibus-1.0-dev libx11-dev libgtk-4-dev libadwaita-1-dev libfontconfig-dev
       - name: Engine lock (rule cases, golden, Telex lock, driver parity, perf)
         run: bash Linux/check.sh
       - name: Build IBus engine + settings app, package .deb and .rpm
@@ -56,6 +53,7 @@ jobs:
             Linux/build/*.deb
             Linux/build/*.rpm
             Linux/build/*.pkg.tar.zst
+
   # Tag v<version>: put the packages on the GitHub release (release.sh --linux publishes them to lightkey.app).
   release:
     needs: engine

@@ -1464,17 +1464,28 @@ static inline char asLetterOf(const Uint32& data) {
     return code < 256 ? _asLetter[code] : 0;
 }
 
-// Front-coded block lookup (16 sorted strings per block: [prefixLen:u8][suffix][\0]).
-// Tracks matched prefix length so we never copy strings or call strlen/strcmp inside the block.
+// Front-coded block lookup (8 sorted strings per block: [prefixLen:u8][suffixLen:u8][suffix]).
+// Length-prefixed so skipping non-matching entries is O(1) (p += slen), with zero string copies.
+static inline int asFcCmp(const unsigned char* s, int slen, const unsigned char* w, int wlen) {
+    int m = slen < wlen ? slen : wlen;
+    if (m > 0) {
+        if (s[0] != w[0]) return (int)s[0] - (int)w[0];
+        int c = memcmp(s, w, m);
+        if (c != 0) return c;
+    }
+    return slen - wlen;
+}
+
 static int asFcFind(const unsigned char* data, const unsigned int* blockOffsets, int count, const char* word) {
     if (count <= 0) return -1;
+    int wlen = (int)strlen(word);
+    const unsigned char* w = (const unsigned char*)word;
     int numBlocks = (count + kAutoSwitchBlockSize - 1) / kAutoSwitchBlockSize;
     int lo = 0, hi = numBlocks - 1, blk = -1;
-    const unsigned char* w = (const unsigned char*)word;
     while (lo <= hi) {
         int mid = (lo + hi) >> 1;
-        const unsigned char* s = data + blockOffsets[mid] + 1;
-        int c = strcmp((const char*)s, word);
+        const unsigned char* b = data + blockOffsets[mid];
+        int c = asFcCmp(b + 2, b[1], w, wlen);
         if (c == 0) return mid * kAutoSwitchBlockSize;
         if (c < 0) { blk = mid; lo = mid + 1; } else hi = mid - 1;
     }
@@ -1485,18 +1496,23 @@ static int asFcFind(const unsigned char* data, const unsigned int* blockOffsets,
     const unsigned char* p = data + blockOffsets[blk];
     int match = 0;
     for (int i = base; i < limit; i++) {
-        int plen = *p++;
+        int plen = p[0], slen = p[1];
+        p += 2;
         if (plen < match) return -1;      // sorted: diverged earlier than previous match -> cur > word
-        if (plen > match) {               // still < word: skip suffix
-            while (*p++) {}
-            continue;
-        }
+        if (plen > match) { p += slen; continue; }
+        int rem = wlen - match;
+        int m = slen < rem ? slen : rem;
         const unsigned char* q = w + match;
-        while (*p && *p == *q) { p++; q++; match++; }
-        int diff = (int)*p - (int)*q;
-        if (diff == 0) return i;
-        if (diff > 0) return -1;
-        while (*p++) {}
+        int k = 0;
+        while (k < m && p[k] == q[k]) k++;
+        match += k;
+        if (k == m) {
+            if (slen == rem) return i;
+            if (slen > rem) return -1;
+        } else if (p[k] > q[k]) {
+            return -1;
+        }
+        p += slen;
     }
     return -1;
 }
@@ -1583,8 +1599,10 @@ static inline bool asEnabled() {
     return vAutoSwitchByTyping;
 }
 
-/** Vietnamese mode: a word was ended by a single space and stays Vietnamese. Keep it for look-back. */
+#ifdef AS_TESTING
+/** Test-only (simulator): side of the last word remembered in Vietnamese mode. */
 int vAutoSwitchLastSide = -1;
+#endif
 
 // ---- Word pairs for ties (D30, experiment) ---------------------------------------------------------------
 // For a word that is a word both ways (bus/bú, been/bên), how often each reading follows the previous word
@@ -1778,7 +1796,9 @@ static void asRememberWord() {
     if (_stateIndex <= 0 || _index <= 0 || _stateIndex >= MAX_BUFF || _longWordHelper.size() > 0) { _asPrevCount = 0; return; }
     for (int x = 0; x < _stateIndex; x++) w.raw[x] = KeyStates[x];
     for (int x = 0; x < _index; x++) w.shown[x] = GET(TypingWord[x]);
+#ifdef AS_TESTING
     vAutoSwitchLastSide = _asWordStartOk ? vAutoSwitchWordSide(KeyStates, _stateIndex) : -1;
+#endif
     char word[AS_KEY_LEN], raw[AS_KEY_LEN];
     bool transformed;
     w.en = w.vn = AS_MISSING;
@@ -2207,6 +2227,8 @@ bool vAutoSwitchCheckEnglishWord(const Uint32* keys, const int& count,
     for (int x = 0; x < count; x++) if (!(keys[x] & CAPS_MASK)) allCaps = false;
     if (!asFewCapitals(keys, count) && !allCaps) return false;
     int en = asEnglishScore(raw);
+    // Fast-path: common English word cannot trigger Vietnamese switch unless D69 repeat or D37 capMid is active
+    if (en >= AS_EN_FLOOR && !vAutoSwitchPrevRestored && !_asCapMid) return false;
 
     Uint32 result[MAX_BUFF];
     int resultCount;
@@ -2637,13 +2659,14 @@ static double* asCumulative(const signed char* scores, int count) {
 }
 
 static int asLowerBound(const unsigned char* data, const unsigned int* blockOffsets, int count, const char* key, int keyLen) {
-    (void)keyLen;
     if (count <= 0) return 0;
+    const unsigned char* w = (const unsigned char*)key;
     int numBlocks = (count + kAutoSwitchBlockSize - 1) / kAutoSwitchBlockSize;
     int lo = 0, hi = numBlocks;
     while (lo < hi) {
         int mid = (lo + hi) >> 1;
-        if (strcmp((const char*)(data + blockOffsets[mid] + 1), key) < 0) lo = mid + 1; else hi = mid;
+        const unsigned char* b = data + blockOffsets[mid];
+        if (asFcCmp(b + 2, b[1], w, keyLen) < 0) lo = mid + 1; else hi = mid;
     }
     if (lo == 0) return 0;
     int blk = lo - 1;
@@ -2651,15 +2674,24 @@ static int asLowerBound(const unsigned char* data, const unsigned int* blockOffs
     int limit = base + kAutoSwitchBlockSize;
     if (limit > count) limit = count;
     const unsigned char* p = data + blockOffsets[blk];
-    char cur[128];
+    int match = 0;
     for (int i = base; i < limit; i++) {
-        int plen = *p++;
-        int slen = (int)strlen((const char*)p);
-        if (plen + slen < (int)sizeof(cur)) {
-            memcpy(cur + plen, p, slen + 1);
-            if (strcmp(cur, key) >= 0) return i;
+        int plen = p[0], slen = p[1];
+        p += 2;
+        if (plen < match) return i;
+        if (plen > match) { p += slen; continue; }
+        int rem = keyLen - match;
+        int m = slen < rem ? slen : rem;
+        const unsigned char* q = w + match;
+        int k = 0;
+        while (k < m && p[k] == q[k]) k++;
+        match += k;
+        if (k == m) {
+            if (slen >= rem) return i;
+        } else if (p[k] > q[k]) {
+            return i;
         }
-        p += slen + 1;
+        p += slen;
     }
     return limit;
 }
@@ -2753,15 +2785,14 @@ int vAutoSwitchCompletions(const int& vietnamese, const char* prefix, char out[]
             p = data + boff[blk];
             int base = blk * kAutoSwitchBlockSize;
             for (int j = base; j < i; j++) {
-                int plen = *p++; int slen = (int)strlen((const char*)p);
-                if (plen + slen < (int)sizeof(cur)) memcpy(cur + plen, p, slen + 1);
-                p += slen + 1;
+                int plen = p[0], slen = p[1]; p += 2;
+                if (plen + slen < (int)sizeof(cur)) { memcpy(cur + plen, p, slen); cur[plen + slen] = 0; }
+                p += slen;
             }
         }
-        int plen = *p++;
-        int slen = (int)strlen((const char*)p);
-        if (plen + slen < (int)sizeof(cur)) memcpy(cur + plen, p, slen + 1);
-        p += slen + 1;
+        int plen = p[0], slen = p[1]; p += 2;
+        if (plen + slen < (int)sizeof(cur)) { memcpy(cur + plen, p, slen); cur[plen + slen] = 0; }
+        p += slen;
         int s = sc[i];
         if (n == maxOut && s <= scores[n - 1]) continue;
         if (plen + slen >= 32) continue;
