@@ -61,6 +61,19 @@ jobs:
           name: LightKey-windows-${{ matrix.arch }}
           path: Windows/build/App/LightKey.exe
 
+  # Gatekeeper job for branch protection ("build-and-test")
+  build-and-test:
+    needs: engine
+    if: always()
+    runs-on: windows-latest
+    steps:
+      - name: Check matrix results
+        run: |
+          if [ "${{ needs.engine.result }}" != "success" ]; then
+            echo "Engine build/test failed or was cancelled."
+            exit 1
+          fi
+
   # Tag v<version> (pushed by Tools/release/release.sh): installers + portable zips onto the GitHub release.
   package:
     needs: engine

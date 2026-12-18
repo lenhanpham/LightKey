@@ -56,6 +56,21 @@ jobs:
             Linux/build/*.deb
             Linux/build/*.rpm
             Linux/build/*.pkg.tar.zst
+
+  # Gatekeeper job for branch protection ("build-and-test")
+  build-and-test:
+    needs: engine
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check matrix results
+        run: |
+          if [ "${{ needs.engine.result }}" != "success" ]; then
+            echo "Engine build/test failed or was cancelled."
+            exit 1
+          fi
+
+
   # Tag v<version>: put the packages on the GitHub release (release.sh --linux publishes them to lightkey.app).
   release:
     needs: engine

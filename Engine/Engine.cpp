@@ -1794,7 +1794,9 @@ static void asRememberWord() {
     if (_stateIndex <= 0 || _index <= 0 || _stateIndex >= MAX_BUFF || _longWordHelper.size() > 0) { _asPrevCount = 0; return; }
     for (int x = 0; x < _stateIndex; x++) w.raw[x] = KeyStates[x];
     for (int x = 0; x < _index; x++) w.shown[x] = GET(TypingWord[x]);
+#ifdef AS_TESTING
     vAutoSwitchLastSide = _asWordStartOk ? vAutoSwitchWordSide(KeyStates, _stateIndex) : -1;
+#endif
     char word[AS_KEY_LEN], raw[AS_KEY_LEN];
     bool transformed;
     w.en = w.vn = AS_MISSING;
@@ -2223,6 +2225,8 @@ bool vAutoSwitchCheckEnglishWord(const Uint32* keys, const int& count,
     for (int x = 0; x < count; x++) if (!(keys[x] & CAPS_MASK)) allCaps = false;
     if (!asFewCapitals(keys, count) && !allCaps) return false;
     int en = asEnglishScore(raw);
+    // Fast-path: common English word cannot trigger Vietnamese switch unless D69 repeat or D37 capMid is active
+    if (en >= AS_EN_FLOOR && !vAutoSwitchPrevRestored && !_asCapMid) return false;
 
     Uint32 result[MAX_BUFF];
     int resultCount;

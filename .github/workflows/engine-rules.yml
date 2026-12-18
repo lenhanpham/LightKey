@@ -60,3 +60,20 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v4
         with: { name: ios-failure-log, path: ios.log, retention-days: 7, if-no-files-found: ignore }
+
+  # Gatekeeper job for branch protection ("build-and-test")
+  build-and-test:
+    needs: [check, app, ios]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify all macOS & iOS checks passed
+        run: |
+          if [[ "${{ needs.check.result }}" != "success" || \
+                "${{ needs.app.result }}" != "success" || \
+                "${{ needs.ios.result }}" != "success" ]]; then
+            echo "check: ${{ needs.check.result }}"
+            echo "app: ${{ needs.app.result }}"
+            echo "ios: ${{ needs.ios.result }}"
+            exit 1
+          fi
