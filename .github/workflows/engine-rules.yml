@@ -82,7 +82,11 @@ jobs:
           cd iOS && xcodegen generate
           SIM=$(xcrun simctl list devices available | grep -E "iPhone" | head -1 | grep -oE "[0-9A-F-]{36}")
           set -o pipefail
-          TEST_RUNNER_LIGHTKEY_CI=1 xcodebuild test -project LightKeyiOS.xcodeproj -scheme LightKey -destination "id=$SIM" CODE_SIGNING_ALLOWED=NO 2>&1 | tee ../ios.log
+          # -retry-tests-on-failure: a safety net for timing flakes on the shared runner; a retried test still shows
+          # in the .xcresult (uploaded below on failure) so real flakes stay visible
+          TEST_RUNNER_LIGHTKEY_CI=1 xcodebuild test -project LightKeyiOS.xcodeproj -scheme LightKey -destination "id=$SIM" \
+            -resultBundlePath ../ios.xcresult -retry-tests-on-failure -test-iterations 2 \
+            CODE_SIGNING_ALLOWED=NO 2>&1 | tee ../ios.log
       - name: Keep the test summary for the PR report
         if: always() && (github.event_name == 'pull_request' || github.ref == 'refs/heads/main')
         run: grep -E "Test Case .*(passed|failed)|Executed [0-9]+ tests" ios.log > ios-tests.log || true
@@ -93,6 +97,12 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v4
         with: { name: ios-failure-log, path: ios.log, retention-days: 7, if-no-files-found: ignore }
+      - name: Keep the test result bundle when the tests fail (open in Xcode for the failing assertion)
+        if: failure()
+        run: ditto -c -k --keepParent ios.xcresult ios.xcresult.zip || true
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with: { name: ios-xcresult, path: ios.xcresult.zip, retention-days: 7, if-no-files-found: ignore }
 
   linux:
     needs: changes

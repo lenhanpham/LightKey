@@ -5,4 +5,6 @@ import Foundation
 enum TestTiming {
     static let onCI = ProcessInfo.processInfo.environment["LIGHTKEY_CI"] != nil
     static let modelWarmUp: TimeInterval = onCI ? 60 : 10
+    /// Waiting for queued main-queue work or a stubbed async answer (Task -> MainActor) to land.
+    static let asyncAnswer: TimeInterval = onCI ? 30 : 10
 }
