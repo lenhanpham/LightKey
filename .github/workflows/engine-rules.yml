@@ -3,7 +3,12 @@ name: Engine rules
 # plus golden snapshots of typing a mixed Vietnamese/English corpus and every syllable.
 on:
   push:
+    branches: [main]
   pull_request:
+# Cancels any in-progress run if you push a newer commit to the same PR/branch
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   changes:
     runs-on: ubuntu-latest
