@@ -28,6 +28,8 @@ static const UINT TIMER_FLUSH = 1;
 static const UINT TIMER_TRIM = 2;
 static const UINT TIMER_UPDATE_STARTUP = 3;
 static const UINT TIMER_UPDATE_HOURLY = 4;
+static const UINT TIMER_TRAY_CLICK = 5;
+static bool _ignoreNextTrayLButtonUp = false;
 enum { UI_SETTINGS = 1, UI_FIRSTRUN = 2, UI_ABOUT = 3, UI_GUIDE = 4, UI_LOG = 5, UI_EMOJI = 6 };
 enum { ID_VIET = 100, ID_ENG, ID_SETTINGS, ID_AUTOSWITCH, ID_UPDATE, ID_LOGTOGGLE, ID_LOG, ID_ABOUT, ID_QUIT, ID_FEEDBACK, ID_GUIDE, ID_AUTOSWITCH_APP };
 
@@ -213,8 +215,17 @@ static LRESULT CALLBACK wndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
     if (WM_TASKBARCREATED && msg == WM_TASKBARCREATED) { Shell_NotifyIconW(NIM_ADD, &_nid); return 0; }   // put the icon back (_nid has the current one)
     switch (msg) {
     case WM_TRAY:
-        if (LOWORD(lp) == WM_LBUTTONUP) launchUiHelper(UI_SETTINGS);
-        else if (LOWORD(lp) == WM_RBUTTONUP || LOWORD(lp) == WM_CONTEXTMENU) showMenu();
+        if (LOWORD(lp) == WM_LBUTTONUP) {
+            if (_ignoreNextTrayLButtonUp) _ignoreNextTrayLButtonUp = false;
+            else SetTimer(h, TIMER_TRAY_CLICK, GetDoubleClickTime(), nullptr);   // wait to distinguish single-click from double-click
+        } else if (LOWORD(lp) == WM_LBUTTONDBLCLK) {
+            KillTimer(h, TIMER_TRAY_CLICK);
+            _ignoreNextTrayLButtonUp = true;   // swallow the trailing WM_LBUTTONUP of the double-click
+            launchUiHelper(UI_SETTINGS);
+        } else if (LOWORD(lp) == WM_RBUTTONUP || LOWORD(lp) == WM_CONTEXTMENU) {
+            KillTimer(h, TIMER_TRAY_CLICK);
+            showMenu();
+        }
         return 0;
     case WM_COMMAND:
         switch (LOWORD(wp)) {
@@ -258,6 +269,7 @@ static LRESULT CALLBACK wndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
         else if (wp == TIMER_TRIM) { KillTimer(h, TIMER_TRIM); trimWorkingSet(); }
         else if (wp == TIMER_UPDATE_STARTUP) { KillTimer(h, TIMER_UPDATE_STARTUP); checkDailyUpdateDue(); }
         else if (wp == TIMER_UPDATE_HOURLY) checkDailyUpdateDue();
+        else if (wp == TIMER_TRAY_CLICK) { KillTimer(h, TIMER_TRAY_CLICK); core::setLanguageByUser(!core::language()); }
         return 0;
     case site::WM_SITE: { HWND w; std::wstring host = site::lastHost(&w); if (w == GetForegroundWindow()) core::onSiteChanged(host); return 0; }
     case WM_SETTINGCHANGE: {
