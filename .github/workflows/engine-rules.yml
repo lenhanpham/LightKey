@@ -159,7 +159,7 @@ jobs:
 
   # Single gatekeeper job for branch protection ("build-and-test")
   build-and-test:
-    needs: [check, app, ios, linux, windows]
+    needs: [changes, check, app, ios, linux, windows]
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -167,11 +167,13 @@ jobs:
         run: |
           ok() { [ "$1" = "success" ]; }
           ok_or_skipped() { [ "$1" = "success" ] || [ "$1" = "skipped" ]; }
-          if ! ok "${{ needs.check.result }}" || \
+          if ! ok "${{ needs.changes.result }}" || \
+             ! ok "${{ needs.check.result }}" || \
              ! ok "${{ needs.app.result }}" || \
              ! ok "${{ needs.ios.result }}" || \
              ! ok_or_skipped "${{ needs.linux.result }}" || \
              ! ok_or_skipped "${{ needs.windows.result }}"; then
+            echo "changes: ${{ needs.changes.result }}"
             echo "check:   ${{ needs.check.result }}"
             echo "app:     ${{ needs.app.result }}"
             echo "ios:     ${{ needs.ios.result }}"

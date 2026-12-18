@@ -1599,8 +1599,10 @@ static inline bool asEnabled() {
     return vAutoSwitchByTyping;
 }
 
-/** Vietnamese mode: a word was ended by a single space and stays Vietnamese. Keep it for look-back. */
+#ifdef AS_TESTING
+/** Test-only (simulator): side of the last word remembered in Vietnamese mode. */
 int vAutoSwitchLastSide = -1;
+#endif
 
 // ---- Word pairs for ties (D30, experiment) ---------------------------------------------------------------
 // For a word that is a word both ways (bus/bú, been/bên), how often each reading follows the previous word

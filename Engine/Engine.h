@@ -174,8 +174,10 @@ int vAutoSwitchWordScore(const int& vietnamese, const char* letters, Uint16* ren
 bool vAutoSwitchIsVietnameseSpelling(const char* letters);
 /** Early Switch (D28): 1 = the word can only be Vietnamese, 0 = only English, -1 = either or neither. */
 int vAutoSwitchWordSide(const Uint32* keys, const int& count);
-/** The side of the word just finished in Vietnamese mode with nothing to fix (set at its space), -1 if none. */
+#ifdef AS_TESTING
+/** Test-only (simulator): the side of the word just finished in Vietnamese mode with nothing to fix (set at its space), -1 if none. */
 extern int vAutoSwitchLastSide;
+#endif
 /** Word pairs for ties (D30, experiment): load "prev<TAB>next<TAB>count" lines; weight 0 = off. */
 void vAutoSwitchSetBigrams(const char* path, const float& weight, const int& minCount);
 /** Word triples for ties (D34, experiment): "w1<TAB>w2<TAB>w3<TAB>count" lines; tried before word pairs. */
