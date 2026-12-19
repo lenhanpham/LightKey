@@ -1,11 +1,5 @@
 name: android
 on:
-  push:
-    branches: [main, android]
-    tags: ['v*']
-    paths: ['Android/**', 'Engine/**', 'iOS/Keyboard/*.bin', 'iOS/Keyboard/NextWords.tsv', 'App/Resources/Emoji.json', 'project.yml', '.github/workflows/android.yml']
-  pull_request:
-    paths: ['Android/**', 'Engine/**', 'iOS/Keyboard/*.bin', 'iOS/Keyboard/NextWords.tsv', 'App/Resources/Emoji.json']
   workflow_dispatch:
     inputs:
       release_tag:
