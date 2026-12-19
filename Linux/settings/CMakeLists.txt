@@ -1,6 +1,6 @@
 pkg_check_modules(ADW IMPORTED_TARGET libadwaita-1 gtk4 fontconfig gio-unix-2.0)
 if(ADW_FOUND)
-  add_executable(lightkey-settings Settings.cpp Guide.cpp Emoji.cpp CrashReport.cpp ../ibus/Prefs.cpp ../ibus/Crash.cpp ../ibus/AppInfo.cpp)
+  add_executable(lightkey-settings Settings.cpp Guide.cpp Emoji.cpp CrashReport.cpp Background.cpp ../ibus/Prefs.cpp ../ibus/Crash.cpp ../ibus/AppInfo.cpp)
   target_compile_definitions(lightkey-settings PRIVATE LIGHTKEY_VERSION="${LIGHTKEY_VERSION}" LIGHTKEY_DATADIR="${CMAKE_INSTALL_FULL_DATADIR}/lightkey")
   target_link_libraries(lightkey-settings PRIVATE PkgConfig::ADW)
   pkg_check_modules(GTKX11 IMPORTED_TARGET gtk4-x11 x11)
@@ -14,3 +14,14 @@ if(ADW_FOUND)
 else()
   message(WARNING "libadwaita not found: lightkey-settings not built")
 endif()
+
+# lightkey-helper: the engine's daily update check and crash report without GTK (Helper.cpp), next to the engine in
+# libexec. GLib only, so it is built with or without libadwaita; next to the engine's build output too (dev runs).
+pkg_check_modules(HELPER REQUIRED IMPORTED_TARGET glib-2.0)
+add_executable(lightkey-helper Helper.cpp Background.cpp ../ibus/Prefs.cpp ../ibus/Crash.cpp)
+target_compile_definitions(lightkey-helper PRIVATE LIGHTKEY_VERSION="${LIGHTKEY_VERSION}")
+target_compile_options(lightkey-helper PRIVATE -ffunction-sections -fdata-sections)
+target_link_options(lightkey-helper PRIVATE -Wl,--gc-sections)
+target_link_libraries(lightkey-helper PRIVATE PkgConfig::HELPER)
+set_target_properties(lightkey-helper PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${LIGHTKEY_ENGINE_BINARY_DIR})
+install(TARGETS lightkey-helper DESTINATION ${CMAKE_INSTALL_LIBEXECDIR})

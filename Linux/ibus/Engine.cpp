@@ -40,6 +40,8 @@ static GType lightkey_engine_get_type();
 #define LIGHTKEY_TYPE_ENGINE (lightkey_engine_get_type())
 static LightKeyEngine* _active = nullptr;   // the engine with the focus
 static gint64 _lastOutputUs = 0;
+static gint64 _lastKeyUs = 0;
+static bool _trimmedIdle = false;
 static bool _appPending = false;          // focus_in can come before X has moved the focus: re-check on the first key          // when we last let a key through or committed text (GTK resets the IM context right after inserting)
 static IBusBus* _bus = nullptr;
 static IBusEngineClass* _parentClass = nullptr;
@@ -209,31 +211,94 @@ static void commitPendingEmoji() {
 }
 
 // ---- the app in front (per-app memory): X11 / XWayland only -----------------------------------------
+#ifdef LIGHTKEY_HAVE_X11
+static bool isWaylandSession() {
+    if (getenv("WAYLAND_DISPLAY")) return true;
+    const char* t = getenv("XDG_SESSION_TYPE");
+    return t && !strcmp(t, "wayland");
+}
+/// True if an Xwayland process is currently running (cached for 5 s). On GNOME Wayland with on-demand Xwayland,
+/// calling XOpenDisplay when Xwayland is not running would launch it (30-80 MB) and keep it from ever exiting.
+static bool xwaylandRunning() {
+    static gint64 checkedUs = 0; static bool running = false;
+    gint64 now = g_get_monotonic_time();
+    if (checkedUs && now - checkedUs < 5 * G_USEC_PER_SEC) return running;
+    checkedUs = now; running = false;
+    DIR* proc = opendir("/proc");
+    if (!proc) return false;
+    while (struct dirent* de = readdir(proc)) {
+        if (de->d_name[0] < '0' || de->d_name[0] > '9') continue;
+        char path[64], comm[32];
+        snprintf(path, sizeof path, "/proc/%s/comm", de->d_name);
+        FILE* f = fopen(path, "r");
+        if (!f) continue;
+        if (fgets(comm, sizeof comm, f)) {
+            size_t len = strlen(comm);
+            while (len > 0 && (comm[len - 1] == '\n' || comm[len - 1] == '\r')) comm[--len] = 0;
+            if (!strcmp(comm, "Xwayland")) { running = true; fclose(f); break; }
+        }
+        fclose(f);
+    }
+    closedir(proc);
+    return running;
+}
+#endif
 /// The focused X11 window's class (WM_CLASS res_class), and its instance name in *instance; "" for both when the
 /// focus is on a Wayland window (XWayland then has no X focus window with a class).
 static std::string frontAppX11(std::string* instance = nullptr) {
     if (instance) instance->clear();
 #ifdef LIGHTKEY_HAVE_X11
-    static Display* d = nullptr; static bool tried = false;
-    if (!d && !tried) {
-        tried = true;
+    static Display* d = nullptr; static gint64 lastTryUs = 0; static bool dead = false;
+    if (!d) {
+        if (isWaylandSession() && !xwaylandRunning()) return "";
+        gint64 now = g_get_monotonic_time();
+        if (lastTryUs && now - lastTryUs < 5 * G_USEC_PER_SEC) return "";
+        lastTryUs = now;
         // the engine is started by ibus-daemon (a user service) without the session's X variables: fill in GNOME's
         if (!getenv("DISPLAY")) setenv("DISPLAY", ":0", 0);
-        if (!getenv("XAUTHORITY")) { const char* rt = getenv("XDG_RUNTIME_DIR"); std::string dir = rt ? rt : "/run/user/1000"; glob_t g = {}; if (glob((dir + "/.mutter-Xwaylandauth.*").c_str(), 0, nullptr, &g) == 0 && g.gl_pathc > 0) setenv("XAUTHORITY", g.gl_pathv[0], 0); globfree(&g); }
+        const char* curAuth = getenv("XAUTHORITY");
+        if (!curAuth || !*curAuth || access(curAuth, R_OK) != 0) {
+            const char* rt = getenv("XDG_RUNTIME_DIR"); std::string dir = rt ? rt : "/run/user/1000";
+            glob_t g = {};
+            if (glob((dir + "/.mutter-Xwaylandauth.*").c_str(), 0, nullptr, &g) == 0 && g.gl_pathc > 0) setenv("XAUTHORITY", g.gl_pathv[0], 1);
+            globfree(&g);
+        }
+        dead = false;
         d = XOpenDisplay(nullptr);
-        // the focused window can close mid-walk (BadWindow): Xlib's default handler would exit() the engine
-        XSetErrorHandler([](Display*, XErrorEvent*) { return 0; });
+        if (d) {
+            // the focused window can close mid-walk (BadWindow): Xlib's default handler would exit() the engine
+            XSetErrorHandler([](Display*, XErrorEvent*) { return 0; });
+#ifdef LIGHTKEY_HAVE_XIOEXIT
+            // if Xwayland exits, drop the connection and reconnect on demand instead of letting Xlib call exit()
+            XSetIOErrorHandler([](Display*) { return 0; });
+            XSetIOErrorExitHandler(d, [](Display*, void* p) { *(bool*)p = true; }, &dead);
+#endif
+        }
     }
     if (!d) return "";
     // XGetInputFocus works on XWayland too (its root has no _NET_ACTIVE_WINDOW); walk up to the window with a class
     Window w = 0; int revert = 0; XGetInputFocus(d, &w, &revert);
-    for (int depth = 0; w && w != PointerRoot && w != DefaultRootWindow(d) && depth < 8; depth++) {   // None / PointerRoot: no window has the focus
+    std::string result;
+    for (int depth = 0; !dead && w && w != PointerRoot && w != DefaultRootWindow(d) && depth < 8; depth++) {   // None / PointerRoot: no window has the focus
         XClassHint h = {};
-        if (XGetClassHint(d, w, &h)) { std::string name = h.res_class ? h.res_class : ""; if (instance) *instance = h.res_name ? h.res_name : ""; if (h.res_class) XFree(h.res_class); if (h.res_name) XFree(h.res_name); if (!name.empty()) return name; }
+        if (XGetClassHint(d, w, &h)) {
+            std::string name = h.res_class ? h.res_class : "";
+            if (instance) *instance = h.res_name ? h.res_name : "";
+            if (h.res_class) XFree(h.res_class); if (h.res_name) XFree(h.res_name);
+            if (!name.empty()) { result = std::move(name); break; }
+        }
+        if (dead) break;
         Window root = 0, parent = 0, *kids = nullptr; unsigned n = 0;
-        if (!XQueryTree(d, w, &root, &parent, &kids, &n)) break; if (kids) XFree(kids); w = parent;
+        if (!XQueryTree(d, w, &root, &parent, &kids, &n)) break;
+        if (kids) XFree(kids);
+        w = parent;
     }
-    return "";
+    if (dead) {
+        XCloseDisplay(d); d = nullptr; dead = false;
+        if (instance) instance->clear();
+        return "";
+    }
+    return result;
 #else
     return "";
 #endif
@@ -312,11 +377,37 @@ static void launchSettings(const char* arg, const char* arg2) {
     gchar** env = g_get_environ(); if (!strcmp(arg, "--emoji")) { env = g_environ_setenv(env, "GTK_IM_MODULE", "gtk-im-context-simple", TRUE); env = g_environ_setenv(env, "GDK_BACKEND", "x11", TRUE); }   // X11: the picker centres itself
     g_spawn_async(nullptr, argv, env, (GSpawnFlags)G_SPAWN_SEARCH_PATH, nullptr, nullptr, nullptr, nullptr); g_strfreev(env);
 }
+/// Runs the small GLib-only helper (lightkey-helper) for background jobs that wait on notify-send -A, so GTK/libadwaita
+/// aren't mapped for hours. Falls back to lightkey-settings if the helper isn't installed alongside the engine.
+static void launchHelper(const char* arg, const char* fallbackArg2 = nullptr) {
+    std::string path;
+    char self[4096]; ssize_t n = readlink("/proc/self/exe", self, sizeof(self) - 1);
+    if (n > 0) {
+        self[n] = 0;
+        std::string s(self); size_t sl = s.rfind('/');
+        if (sl != std::string::npos) {
+            std::string cand = s.substr(0, sl + 1) + "lightkey-helper";
+            if (access(cand.c_str(), X_OK) == 0) path = std::move(cand);
+        }
+    }
+#ifdef LIGHTKEY_LIBEXECDIR
+    if (path.empty()) {
+        std::string cand = std::string(LIGHTKEY_LIBEXECDIR) + "/lightkey-helper";
+        if (access(cand.c_str(), X_OK) == 0) path = std::move(cand);
+    }
+#endif
+    if (!path.empty()) {
+        gchar* argv[] = {(gchar*)path.c_str(), (gchar*)arg, nullptr};
+        if (g_spawn_async(nullptr, argv, nullptr, (GSpawnFlags)0, nullptr, nullptr, nullptr, nullptr)) return;
+    }
+    launchSettings(arg, fallbackArg2);
+}
 
 // ---- IBusEngine overrides --------------------------------------------------------------------------
 static unsigned flagsOf(guint state) { unsigned f = 0; if (state & IBUS_SHIFT_MASK) f |= core::F_SHIFT; if (state & IBUS_CONTROL_MASK) f |= core::F_CONTROL; if (state & IBUS_MOD1_MASK) f |= core::F_ALT; if (state & IBUS_SUPER_MASK) f |= core::F_WIN; if (state & IBUS_LOCK_MASK) f |= core::F_CAPS; return f; }
 static gboolean lightkey_process_key_event(IBusEngine* engine, guint keyval, guint keycode, guint state) {
     LightKeyEngine* e = (LightKeyEngine*)engine; _active = e;
+    _lastKeyUs = g_get_monotonic_time(); _trimmedIdle = false;
     bool release = state & IBUS_RELEASE_MASK;
     if (!_surroundingSeen && !release) ibus_engine_get_surrounding_text(engine, nullptr, nullptr, nullptr);   // ask again until the field answers
     if (isModifierKeysym(keyval)) {
@@ -429,20 +520,30 @@ static void readCommand() {
         else core::command(l); }
     fclose(f); unlink(path.c_str()); updateLangProp(_active);
 }
-// Auto update (Tự động cập nhật): once a day ask lightkey-settings to compare lightkey.app/release.json with this version
+// Auto update (Tự động cập nhật): once a day ask lightkey-helper to compare lightkey.app/release.json with this version
 // and show a notification when there is a newer one (the package manager does the install).
 static gboolean onUpdateTick(gpointer) {
     if (!prefs::getInt("AutoUpdate", 1)) return TRUE;
     long now = (long)time(nullptr); long last = prefs::getInt("LastUpdateCheck", 0);
     if (now - last < 86400) return TRUE;
-    prefs::setInt("LastUpdateCheck", (int)now); launchSettings("--check-update", "--quiet"); return TRUE;
+    prefs::setInt("LastUpdateCheck", (int)now); launchHelper("--check-update", "--quiet"); return TRUE;
 }
 static void onSettingsChanged(GFileMonitor*, GFile* file, GFile*, GFileMonitorEvent ev, gpointer) {
     if (file) { char* b = g_file_get_basename(file); bool isCmd = b && !strcmp(b, "command"); g_free(b); if (isCmd) { if (ev == G_FILE_MONITOR_EVENT_CHANGES_DONE_HINT || ev == G_FILE_MONITOR_EVENT_MOVED_IN || ev == G_FILE_MONITOR_EVENT_RENAMED || ev == G_FILE_MONITOR_EVENT_CREATED) readCommand(); return; } } if (ev == G_FILE_MONITOR_EVENT_CHANGES_DONE_HINT || ev == G_FILE_MONITOR_EVENT_MOVED_IN || ev == G_FILE_MONITOR_EVENT_RENAMED || ev == G_FILE_MONITOR_EVENT_CREATED) { if (prefs::changedByOthers()) core::reloadSettings(); updateLangProp(_active); } }
-// After a crash (IBus has started the engine again): lightkey-settings sends the report (CrashReportsAuto) or asks
-// first with a notification. Off the key path, a few seconds after start; the settings app marks it handled.
-static gboolean onCrashCheck(gpointer) { if (!crash::pending().empty()) launchSettings("--crash-report"); return G_SOURCE_REMOVE; }
-static gboolean onFlush(gpointer) { core::flushTypingLog(); return TRUE; }
+// After a crash (IBus has started the engine again): lightkey-helper sends the report (CrashReportsAuto) or asks
+// first with a notification (falling back to lightkey-settings' dialog only if needed).
+static gboolean onCrashCheck(gpointer) { if (!crash::pending().empty()) launchHelper("--crash-report"); return G_SOURCE_REMOVE; }
+static gboolean onFlush(gpointer) {
+    core::flushTypingLog();
+#ifdef __GLIBC__
+    // return freed heap pages once per idle period (after bursts such as settings reloads or .desktop lookups)
+    if (!_trimmedIdle && _lastKeyUs > 0 && g_get_monotonic_time() - _lastKeyUs >= 60 * G_USEC_PER_SEC) {
+        malloc_trim(0);
+        _trimmedIdle = true;
+    }
+#endif
+    return TRUE;
+}
 static void onBusDisconnected(IBusBus*, gpointer) { core::shutdown(); ibus_quit(); }
 
 int main(int argc, char** argv) {
@@ -469,7 +570,7 @@ int main(int argc, char** argv) {
     GFile* dir = g_file_new_for_path(prefs::configDir().c_str()); g_mkdir_with_parents(prefs::configDir().c_str(), 0700);
     GFileMonitor* mon = g_file_monitor_directory(dir, G_FILE_MONITOR_WATCH_MOVES, nullptr, nullptr); if (mon) g_signal_connect(mon, "changed", G_CALLBACK(onSettingsChanged), nullptr);
     g_object_unref(dir);
-    g_timeout_add(1000, [](gpointer) -> gboolean { core::pollSettingsFile(); readCommand(); return TRUE; }, nullptr);   // belt and braces: mtime poll + command file
+    g_timeout_add(mon ? 5000 : 1000, [](gpointer) -> gboolean { core::pollSettingsFile(); readCommand(); return TRUE; }, nullptr);   // belt and braces: GFileMonitor handles live changes; poll less often when it is active
     g_timeout_add_seconds(10, onFlush, nullptr);
     g_timeout_add_seconds(8, onCrashCheck, nullptr);
     g_timeout_add_seconds(90, [](gpointer) -> gboolean { onUpdateTick(nullptr); g_timeout_add_seconds(3600, onUpdateTick, nullptr); return FALSE; }, nullptr);

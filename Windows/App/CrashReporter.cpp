@@ -328,9 +328,32 @@ static DWORD WINAPI launchThread(LPVOID p) {
     delete report; return 0;
 }
 
+/// The --crash-send child: finds the same report the tray saw, marks it handled, asks (or sends at once when the user
+/// chose "always") and exits. Its own process, so the tray never loads the TaskDialog (comctl32 v6) or WinHTTP/TLS.
+int runOutOfProcess() {
+    std::wstring newest = newestPending();
+    if (newest.empty()) return 0;
+    prefs::setString(SEEN_KEY, std::to_wstring(nowUnix()));   // handled, whatever the answer; older ones go with it
+    std::wstring* report = new std::wstring(newest);
+    launchThread(report);   // on this process's main thread: nothing else runs here
+    return 0;
+}
+
 void checkAtLaunch() {
     std::wstring newest = newestPending();
-    if (newest.empty()) return;
+    if (newest.empty()) return;   // the usual case: no child process at all
+    wchar_t exe[MAX_PATH] = {0};
+    if (GetModuleFileNameW(nullptr, exe, MAX_PATH)) {
+        std::wstring cmd = L"\"" + std::wstring(exe) + L"\" --crash-send";
+        STARTUPINFOW si = {sizeof(si)};
+        PROCESS_INFORMATION pi = {};
+        if (CreateProcessW(exe, &cmd[0], nullptr, nullptr, FALSE, 0, nullptr, nullptr, &si, &pi)) {
+            AllowSetForegroundWindow(pi.dwProcessId);   // its question may come to the front
+            CloseHandle(pi.hThread); CloseHandle(pi.hProcess);
+            return;
+        }
+    }
+    // no child: ask from here as before
     prefs::setString(SEEN_KEY, std::to_wstring(nowUnix()));   // handled, whatever the answer; older ones go with it
     HANDLE t = CreateThread(nullptr, 0, launchThread, new std::wstring(newest), 0, nullptr);   // never on the typing thread
     if (t) CloseHandle(t);

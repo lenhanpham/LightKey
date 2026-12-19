@@ -8,6 +8,7 @@ std::string configDir();                                  // ~/.config/lightkey
 std::string dataDir();                                    // ~/.local/share/lightkey
 std::string settingsPath();
 void reload();                                            // re-read the file (after a change from the settings app)
+bool reloadIfChanged();                                   // re-read settings.json only if it changed since this process last read or wrote it (not stats.json)
 int getInt(const char* key, int fallback);
 void setInt(const char* key, int value);
 std::string getString(const char* key, const std::string& fallback);

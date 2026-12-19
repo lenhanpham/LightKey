@@ -8,5 +8,6 @@
 namespace lightkey { namespace crash {
 void install();               // as early as possible: unhandled exceptions, std::terminate, abort, pure call, invalid parameter
 void selfTestIfAsked();       // hidden: "--crash-self-test" crashes with an access violation, "--crash-self-test=terminate" via std::terminate
-void checkAtLaunch();         // after the tray is up: one question (on its own thread) for the newest unhandled report
+void checkAtLaunch();         // after the tray is up: for the newest unhandled report, starts the --crash-send child
+int runOutOfProcess();        // the --crash-send child: one question (or sent at once when "always"), then exits
 }}

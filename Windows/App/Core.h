@@ -42,8 +42,9 @@ void insertText(const std::wstring& text);
 
 // Typing log
 std::wstring typingLogPath();
-void flushTypingLog();
+void flushTypingLog();               // the pending lines and the day's counters (TLStat_*), written out
 void clearTypingLog();
+bool typingLogEnabled();             // TypingLogEnabled as of the last reloadSettings() (the tray arms its flush timer by it)
 
 /// Out-of-process UI helper mode (--ui): core::* calls forward via IPC to the resident LightKeyTray window.
 void setUiHelperMode(bool on);

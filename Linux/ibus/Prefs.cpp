@@ -7,6 +7,8 @@
 #include <mutex>
 #include <cstring>
 #include <cstdio>
+#include <climits>
+#include <ctime>
 #include <unistd.h>
 namespace lightkey { namespace prefs {
 static std::map<std::string, std::string> _v;   // settings.json: raw JSON value text: "123" or "\"str\""
@@ -42,13 +44,58 @@ static std::string unjstr(const std::string& t) {   // t includes the quotes
     }
     return o;
 }
-static void loadInto(std::map<std::string, std::string>& _v, const std::string& path);
-static void load() { _loaded = true; loadInto(_v, settingsPath()); }
-static void ensureStats() { if (!_statsLoaded) { _statsLoaded = true; loadInto(_st, statsPath()); } }
-static void loadInto(std::map<std::string, std::string>& _v, const std::string& path) {
-    std::ifstream f(path); if (!f) { _v.clear(); return; }
+// settings.json as this process last read or wrote it. Both writers replace the file (temp file + rename), so another
+// write shows as another inode/size/mtime: a write re-reads the file only when it changed since, not on every write.
+struct Stamp { bool valid = false, exists = false; dev_t dev = 0; ino_t ino = 0; off_t size = 0; time_t sec = 0; long ns = 0; };
+static Stamp _seen;   // invalid: unknown, re-read before the next write
+static Stamp stampOf(const std::string& path) {
+    Stamp s; s.valid = true; struct stat st;
+    if (stat(path.c_str(), &st) == 0) { s.exists = true; s.dev = st.st_dev; s.ino = st.st_ino; s.size = st.st_size; s.sec = st.st_mtime; s.ns = st.st_mtim.tv_nsec; }
+    return s;
+}
+static bool sameStamp(const Stamp& a, const Stamp& b) {
+    return a.valid && b.valid && a.exists == b.exists && (!a.exists || (a.dev == b.dev && a.ino == b.ino && a.size == b.size && a.sec == b.sec && a.ns == b.ns));
+}
+static bool loadInto(std::map<std::string, std::string>& _v, const std::string& path);
+// stamped before reading: a file replaced in between gets a newer stamp than the one kept, so it is read again
+static void loadSettings() { Stamp before = stampOf(settingsPath()); _seen = loadInto(_v, settingsPath()) ? before : Stamp(); }
+static void load() { _loaded = true; loadSettings(); }
+
+// Typing stats: TLStat_<YYYY-MM-DD>_<name> counters pile up a key per day and counter while the typing log is on. The
+// log window shows today, 7 days and everything (statSum in Settings.cpp); a day older than 8 days only counts in
+// "Tất cả", so its counters are added into TLStat_0000-00-00_<name>, a day statSum keeps out of the other two. Done in
+// memory whenever stats.json is read; the engine's next flushStats() writes it (the settings app never writes stats).
+static const char* kOldDay = "0000-00-00";
+static bool _statsFolded = false;   // folded in memory, not written yet
+static bool isStatDay(const std::string& k) {   // TLStat_2025-01-31_words_vi
+    if (k.size() < 19 || k.compare(0, 7, "TLStat_") != 0 || k[17] != '_') return false;
+    for (int i = 7; i < 17; i++) if (i == 11 || i == 14 ? k[i] != '-' : (k[i] < '0' || k[i] > '9')) return false;
+    return true;
+}
+static bool foldOldStats(std::map<std::string, std::string>& m) {
+    time_t now = time(nullptr); struct tm t; localtime_r(&now, &t);
+    t.tm_mday -= 8; t.tm_hour = 12; t.tm_min = t.tm_sec = 0; t.tm_isdst = -1; mktime(&t);   // the calendar day 8 days ago (mktime normalizes)
+    char cut[16]; if (!strftime(cut, sizeof cut, "%Y-%m-%d", &t)) return false;
+    std::map<std::string, long long> add;
+    for (auto it = m.begin(); it != m.end();) {
+        const std::string& k = it->first;
+        if (!isStatDay(k) || k.compare(7, 10, kOldDay) == 0 || k.compare(7, 10, cut) >= 0 || it->second.empty() || it->second[0] == '"') { ++it; continue; }
+        add[k.substr(18)] += atoll(it->second.c_str()); it = m.erase(it);
+    }
+    for (auto& a : add) {
+        std::string key = std::string("TLStat_") + kOldDay + "_" + a.first; auto f = m.find(key);
+        long long v = a.second + (f != m.end() && !f->second.empty() && f->second[0] != '"' ? atoll(f->second.c_str()) : 0);
+        m[key] = std::to_string(v > INT_MAX ? INT_MAX : v < INT_MIN ? INT_MIN : v);   // read back with getInt
+    }
+    return !add.empty();
+}
+static void loadStats() { loadInto(_st, statsPath()); if (foldOldStats(_st)) _statsFolded = true; }
+static void ensureStats() { if (!_statsLoaded) { _statsLoaded = true; loadStats(); } }
+/// False when the file is half-written (what we have is kept).
+static bool loadInto(std::map<std::string, std::string>& _v, const std::string& path) {
+    std::ifstream f(path); if (!f) { _v.clear(); return true; }
     std::stringstream ss; ss << f.rdbuf(); std::string s = ss.str();
-    size_t i = s.find('{'); if (i == std::string::npos || s.find('}') == std::string::npos) return;   // half-written: keep what we have
+    size_t i = s.find('{'); if (i == std::string::npos || s.find('}') == std::string::npos) return false;   // half-written: keep what we have
     _v.clear(); i++;
     while (i < s.size()) {
         while (i < s.size() && (isspace((unsigned char)s[i]) || s[i] == ',')) i++;
@@ -62,17 +109,20 @@ static void loadInto(std::map<std::string, std::string>& _v, const std::string& 
         else { e = i; while (e < s.size() && s[e] != ',' && s[e] != '}' && !isspace((unsigned char)s[e])) e++; val = s.substr(i, e - i); i = e; }
         _v[key] = val;
     }
+    return true;
 }
-static bool saveMap(const std::map<std::string, std::string>& m, const std::string& path) {
+static bool saveMap(const std::map<std::string, std::string>& m, const std::string& path, Stamp* stamp = nullptr) {
     std::string tmp = path + ".tmp" + std::to_string(getpid());   // the engine and lightkey-settings both save: one temp file each
     std::ofstream f(tmp); f << "{\n"; bool first = true; for (auto& kv : m) { f << (first ? "" : ",\n") << jstr(kv.first) << ": " << kv.second; first = false; } f << "\n}\n"; f.close();
+    if (stamp) *stamp = stampOf(tmp);   // before the rename: after it, the file may already be another writer's
     if (f && rename(tmp.c_str(), path.c_str()) == 0) return true;
     ::remove(tmp.c_str());   // a failed write (disk full) keeps the good file
+    if (stamp) *stamp = Stamp();
     return false;
 }
 static time_t _ownSec = 0; static long _ownNs = 0;
 static void noteOwnWrite() { struct stat st; if (stat(settingsPath().c_str(), &st) == 0) { _ownSec = st.st_mtime; _ownNs = st.st_mtim.tv_nsec; } }
-static void save() { mkdirp(configDir()); saveMap(_v, settingsPath()); noteOwnWrite(); }
+static void save() { mkdirp(configDir()); Stamp s; saveMap(_v, settingsPath(), &s); _seen = s; noteOwnWrite(); }   // a failed save: re-read before the next write, as before
 bool changedByOthers() { struct stat st; if (stat(settingsPath().c_str(), &st) != 0) return false; return st.st_mtime != _ownSec || st.st_mtim.tv_nsec != _ownNs; }
 std::string commandPath() { return configDir() + "/command"; }
 void sendCommand(const std::string& cmd) { mkdirp(configDir()); std::string tmp = commandPath() + ".tmp"; { std::ofstream f(tmp); f << cmd << "\n"; } rename(tmp.c_str(), commandPath().c_str()); }
@@ -80,15 +130,25 @@ static bool saveStats() { mkdirp(dataDir()); return saveMap(_st, statsPath()); }
 // a counter goes up on every word typed: written by flushStats() on the engine's flush timer, not in the key callback
 static bool _statsDirty = false;
 void clearStats() { std::lock_guard<std::mutex> g(_m); _statsLoaded = true; _st.clear(); _statsDirty = !saveStats(); }
-void flushStats() { std::lock_guard<std::mutex> g(_m); if (_statsDirty && saveStats()) _statsDirty = false; }   // a failed write is retried on the next flush
-/// Before changing a key: re-read the file, so another writer's keys survive.
-static std::map<std::string, std::string>& mapFor(const char* key, bool forWrite) { if (isStat(key)) { ensureStats(); return _st; } if (forWrite) loadInto(_v, settingsPath()); return _v; }
+void flushStats() {   // a failed write is retried on the next flush
+    std::lock_guard<std::mutex> g(_m);
+    if (!_statsDirty && !_statsFolded) return;
+    foldOldStats(_st);   // the engine can run for weeks: days that got old since stats.json was read
+    if (saveStats()) _statsDirty = _statsFolded = false;
+}
+/// Before changing a key: re-read the file if another writer changed it since, so its keys survive.
+static std::map<std::string, std::string>& mapFor(const char* key, bool forWrite) { if (isStat(key)) { ensureStats(); return _st; } if (forWrite && !sameStamp(_seen, stampOf(settingsPath()))) loadSettings(); return _v; }
 static void ensure() { if (!_loaded) load(); }
 void reload() {   // after a change from the settings app or the panel menu
     std::lock_guard<std::mutex> g(_m);
     _loaded = true;
-    loadInto(_v, settingsPath());
-    if (_statsLoaded && !_statsDirty) loadInto(_st, statsPath());   // counters not written yet stay until flushStats() writes them
+    loadSettings();
+    if (_statsLoaded && !_statsDirty) loadStats();   // counters not written yet stay until flushStats() writes them
+}
+bool reloadIfChanged() {
+    std::lock_guard<std::mutex> g(_m);
+    if (_loaded && sameStamp(_seen, stampOf(settingsPath()))) return false;
+    _loaded = true; loadSettings(); return true;
 }
 int getInt(const char* key, int fallback) { std::lock_guard<std::mutex> g(_m); ensure(); auto& m = mapFor(key, false); auto it = m.find(key); if (it == m.end() || it->second.empty() || it->second[0] == '"') return fallback; return atoi(it->second.c_str()); }
 void setInt(const char* key, int value) { std::lock_guard<std::mutex> g(_m); ensure(); auto& m = mapFor(key, true); m[key] = std::to_string(value); if (isStat(key)) _statsDirty = true; else save(); }

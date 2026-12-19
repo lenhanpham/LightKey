@@ -223,7 +223,7 @@ void buildGuide(GtkApplication* app, bool thenMain) {
     go(G.step);
     // live: the input source check, the language (practice text), the hotkey
     G.tick = g_timeout_add(500, [](gpointer) -> gboolean {
-        prefs::reload();
+        prefs::reloadIfChanged();
         if (G.step == SETUP && lightkeyInInputSources() == 1 && !getenv("LIGHTKEY_PREVIEW_SETUP")) go(PRACTICE); else refresh();
         return G_SOURCE_CONTINUE; }, nullptr);
     gtk_window_set_default_widget(GTK_WINDOW(G.win), G.next);
