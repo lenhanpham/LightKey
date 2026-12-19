@@ -40,4 +40,4 @@ void setEmojiPicker(bool on);   // turning it on clears an emoji hotkey that is 
 void presentAcknowledgements(GtkWidget* parent);
 void buildAcknowledgements(GtkApplication* app);
 void checkUpdate(GtkApplication* app, bool quiet);
-void crashReport(GtkApplication* app, bool dialog);   // --crash-report [--dialog] (CrashReport.cpp)
+void crashReport(GtkApplication* app, bool dialog, const std::string& reportName = "");   // --crash-report [--dialog] [--report <file>] (CrashReport.cpp)

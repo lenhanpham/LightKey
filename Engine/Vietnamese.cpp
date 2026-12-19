@@ -9,15 +9,21 @@
 #include "Vietnamese.h"
 using namespace std;
 
+// The spelling tables are constexpr data (in the binary, shared, no heap and no start-up code); they used to be
+// std::map / std::vector built at start-up (~350 small heap blocks). The rows are the same, in the same order.
+#define VN_COUNT(a) (sizeof(a) / sizeof((a)[0]))
+template <typename Row> static constexpr bool vnKeysAscending(const VnMapEntry<Row>* e, size_t n) {
+    for (size_t i = 1; i < n; i++) if (!(e[i - 1].first < e[i].first)) return false;
+    return true;
+}
+
 //unicode
 Uint16 douKey[][2] = {
     {KEY_A, 0xE2}, //a -> â
     {KEY_E, 0xEA}  //e -> ê
 };
 
-map<Uint16, vector<vector<Uint16>>> _vowel = {
-    {
-        KEY_A, {
+static constexpr VnRow16 kVowel_A[] = {
             {KEY_A, KEY_N, KEY_G}, {KEY_A, KEY_G | END_CONSONANT_MASK},
             {KEY_A, KEY_N},
             {KEY_A, KEY_M},
@@ -27,9 +33,8 @@ map<Uint16, vector<vector<Uint16>>> _vowel = {
             {KEY_A, KEY_P},
             {KEY_A},
             {KEY_A, KEY_C},
-        }
-    }, {
-        KEY_O, {
+};
+static constexpr VnRow16 kVowel_O[] = {
             {KEY_O, KEY_N, KEY_G}, {KEY_O, KEY_G | END_CONSONANT_MASK},
             {KEY_O, KEY_N},
             {KEY_O, KEY_M},
@@ -38,9 +43,8 @@ map<Uint16, vector<vector<Uint16>>> _vowel = {
             {KEY_O, KEY_T},
             {KEY_O, KEY_P},
             {KEY_O}
-        }
-    }, {
-        KEY_E, {
+};
+static constexpr VnRow16 kVowel_E[] = {
             {KEY_E, KEY_N, KEY_H}, {KEY_E, KEY_H | END_CONSONANT_MASK},
             {KEY_E, KEY_N, KEY_G}, {KEY_E, KEY_G | END_CONSONANT_MASK},
             {KEY_E, KEY_C, KEY_H}, {KEY_E, KEY_K | END_CONSONANT_MASK},
@@ -53,9 +57,8 @@ map<Uint16, vector<vector<Uint16>>> _vowel = {
             {KEY_E, KEY_N},
             {KEY_E, KEY_M},
             {KEY_E}
-        }
-    }, {
-        KEY_W, {
+};
+static constexpr VnRow16 kVowel_W[] = {
             {KEY_O, KEY_N},
             
             {KEY_U, KEY_O, KEY_N, KEY_G}, {KEY_U, KEY_O, KEY_G | END_CONSONANT_MASK},
@@ -91,13 +94,16 @@ map<Uint16, vector<vector<Uint16>>> _vowel = {
             
             {KEY_O},
             {KEY_U, KEY_U}
-        }
-    }
 };
+static constexpr VnMapEntry<VnRow16> kVowel[] = {
+    {KEY_A, {kVowel_A, VN_COUNT(kVowel_A)}},
+    {KEY_O, {kVowel_O, VN_COUNT(kVowel_O)}},
+    {KEY_E, {kVowel_E, VN_COUNT(kVowel_E)}},
+    {KEY_W, {kVowel_W, VN_COUNT(kVowel_W)}},
+};
+extern const VnTableMap<VnRow16> _vowel = {kVowel, VN_COUNT(kVowel)};
 
-map<Uint16, vector<vector<Uint32>>> _vowelCombine = {
-    {
-        KEY_A, {
+static constexpr VnRow32 kVowelCombine_A[] = {
             //fist elem can has end consonant or not
             {0, KEY_A, KEY_I},
             {0, KEY_A, KEY_O},
@@ -105,22 +111,18 @@ map<Uint16, vector<vector<Uint32>>> _vowelCombine = {
             {0, KEY_A|TONE_MASK, KEY_U},
             {0, KEY_A, KEY_Y},
             {0, KEY_A|TONE_MASK, KEY_Y},
-        }
-    }, {
-        KEY_E, {
+};
+static constexpr VnRow32 kVowelCombine_E[] = {
             {0, KEY_E, KEY_O},
             {0, KEY_E|TONE_MASK, KEY_U},
-        }
-    }, {
-        KEY_I, {
+};
+static constexpr VnRow32 kVowelCombine_I[] = {
             {1, KEY_I, KEY_E|TONE_MASK, KEY_U},
             {0, KEY_I, KEY_A},
             {1, KEY_I, KEY_E|TONE_MASK},
             {0, KEY_I, KEY_U},
-            
-        }
-    }, {
-        KEY_O, {
+};
+static constexpr VnRow32 kVowelCombine_O[] = {
             {0, KEY_O, KEY_A, KEY_I},
             {0, KEY_O, KEY_A, KEY_O},
             {0, KEY_O, KEY_A, KEY_Y},
@@ -133,9 +135,8 @@ map<Uint16, vector<vector<Uint32>>> _vowelCombine = {
             {0, KEY_O|TONEW_MASK, KEY_I},
             {1, KEY_O, KEY_O},
             {1, KEY_O|TONE_MASK, KEY_O|TONE_MASK},
-        }
-    }, {
-        KEY_U, {
+};
+static constexpr VnRow32 kVowelCombine_U[] = {
             {0, KEY_U, KEY_Y, KEY_U},
             {1, KEY_U, KEY_Y, KEY_E|TONE_MASK},
             {0, KEY_U, KEY_Y, KEY_A},
@@ -157,16 +158,22 @@ map<Uint16, vector<vector<Uint32>>> _vowelCombine = {
             {1, KEY_U|TONEW_MASK, KEY_O|TONEW_MASK},
             {0, KEY_U|TONEW_MASK, KEY_U},
             {1, KEY_U, KEY_Y},
-        }
-    }, {
-        KEY_Y, {
+};
+static constexpr VnRow32 kVowelCombine_Y[] = {
             {0, KEY_Y, KEY_E|TONE_MASK, KEY_U},
             {1, KEY_Y, KEY_E|TONE_MASK},
-        }
-    }
 };
+static constexpr VnMapEntry<VnRow32> kVowelCombine[] = {
+    {KEY_A, {kVowelCombine_A, VN_COUNT(kVowelCombine_A)}},
+    {KEY_E, {kVowelCombine_E, VN_COUNT(kVowelCombine_E)}},
+    {KEY_I, {kVowelCombine_I, VN_COUNT(kVowelCombine_I)}},
+    {KEY_O, {kVowelCombine_O, VN_COUNT(kVowelCombine_O)}},
+    {KEY_U, {kVowelCombine_U, VN_COUNT(kVowelCombine_U)}},
+    {KEY_Y, {kVowelCombine_Y, VN_COUNT(kVowelCombine_Y)}},
+};
+extern const VnTableMap<VnRow32> _vowelCombine = {kVowelCombine, VN_COUNT(kVowelCombine)};
 
-vector<vector<Uint16>> _consonantD = {
+static constexpr VnRow16 kConsonantD[] = {
     {KEY_D, KEY_E, KEY_N, KEY_H}, {KEY_D, KEY_E, KEY_H | END_CONSONANT_MASK},
     {KEY_D, KEY_E, KEY_N, KEY_G}, {KEY_D, KEY_E, KEY_G | END_CONSONANT_MASK},
     {KEY_D, KEY_E, KEY_C, KEY_H}, {KEY_D, KEY_E, KEY_K | END_CONSONANT_MASK},
@@ -239,10 +246,9 @@ vector<vector<Uint16>> _consonantD = {
     
     {KEY_D}
 };
+extern const VnTable<VnRow16> _consonantD = {kConsonantD, VN_COUNT(kConsonantD)};
 
-map<Uint16, vector<vector<Uint16>>> _vowelForMark = {
-    {
-        KEY_A, {
+static constexpr VnRow16 kVowelForMark_A[] = {
             {KEY_A, KEY_N, KEY_G}, {KEY_A, KEY_G | END_CONSONANT_MASK},
             {KEY_A, KEY_N},
             {KEY_A, KEY_N, KEY_H}, {KEY_A, KEY_H | END_CONSONANT_MASK},
@@ -256,9 +262,8 @@ map<Uint16, vector<vector<Uint16>>> _vowelForMark = {
             {KEY_A, KEY_I},
             {KEY_A, KEY_O},
             {KEY_A, KEY_C, KEY_H}, {KEY_A, KEY_K | END_CONSONANT_MASK},
-        }
-    }, {
-        KEY_O, {
+};
+static constexpr VnRow16 kVowelForMark_O[] = {
             {KEY_O, KEY_O, KEY_N, KEY_G}, {KEY_O, KEY_O, KEY_G | END_CONSONANT_MASK},
             {KEY_O, KEY_N, KEY_G}, {KEY_O, KEY_G | END_CONSONANT_MASK},
             {KEY_O, KEY_O, KEY_N},
@@ -272,9 +277,8 @@ map<Uint16, vector<vector<Uint16>>> _vowelForMark = {
             {KEY_O, KEY_P},
             {KEY_O},
             {KEY_O, KEY_Y | END_CONSONANT_MASK},   //teencode only (D53): gòy
-        }
-    }, {
-        KEY_E, {
+};
+static constexpr VnRow16 kVowelForMark_E[] = {
             {KEY_E, KEY_N, KEY_H}, {KEY_E, KEY_H | END_CONSONANT_MASK},
             {KEY_E, KEY_N, KEY_G}, {KEY_E, KEY_G | END_CONSONANT_MASK},
             {KEY_E, KEY_C, KEY_H}, {KEY_E, KEY_K | END_CONSONANT_MASK},
@@ -287,9 +291,8 @@ map<Uint16, vector<vector<Uint16>>> _vowelForMark = {
             {KEY_E, KEY_N},
             {KEY_E, KEY_M},
             {KEY_E}
-        }
-    }, {
-        KEY_I, {
+};
+static constexpr VnRow16 kVowelForMark_I[] = {
             {KEY_I, KEY_N, KEY_H}, {KEY_I, KEY_H | END_CONSONANT_MASK},
             {KEY_I, KEY_C, KEY_H}, {KEY_I, KEY_K | END_CONSONANT_MASK},
             {KEY_I, KEY_N},
@@ -302,9 +305,8 @@ map<Uint16, vector<vector<Uint16>>> _vowelForMark = {
             {KEY_I, KEY_A},
             {KEY_I, KEY_C},
             {KEY_I},
-        }
-    }, {
-        KEY_U, {
+};
+static constexpr VnRow16 kVowelForMark_U[] = {
             { KEY_U, KEY_N, KEY_G}, {KEY_U, KEY_G | END_CONSONANT_MASK},
             { KEY_U, KEY_K | END_CONSONANT_MASK},   //teencode only (D53): ừk
             { KEY_U, KEY_I},
@@ -324,15 +326,22 @@ map<Uint16, vector<vector<Uint16>>> _vowelForMark = {
             { KEY_U, KEY_M},
             { KEY_U, KEY_P},
             { KEY_U}
-        }
-    }, {
-        KEY_Y, {
-            {KEY_Y}
-        }
-    }
 };
+static constexpr VnRow16 kVowelForMark_Y[] = {
+            {KEY_Y}
+};
+static constexpr VnMapEntry<VnRow16> kVowelForMark[] = {
+    {KEY_A, {kVowelForMark_A, VN_COUNT(kVowelForMark_A)}},
+    {KEY_E, {kVowelForMark_E, VN_COUNT(kVowelForMark_E)}},
+    {KEY_Y, {kVowelForMark_Y, VN_COUNT(kVowelForMark_Y)}},
+    {KEY_O, {kVowelForMark_O, VN_COUNT(kVowelForMark_O)}},
+    {KEY_U, {kVowelForMark_U, VN_COUNT(kVowelForMark_U)}},
+    {KEY_I, {kVowelForMark_I, VN_COUNT(kVowelForMark_I)}},
+};
+static_assert(vnKeysAscending(kVowelForMark, VN_COUNT(kVowelForMark)), "_vowelForMark: listed in key order, the order std::map iterated in");
+extern const VnTableMap<VnRow16> _vowelForMark = {kVowelForMark, VN_COUNT(kVowelForMark)};
 
-vector<vector<Uint16>> _consonantTable = {
+static constexpr VnRow16 kConsonantTable[] = {
     { KEY_N, KEY_G, KEY_H },
     { KEY_P, KEY_H },
     { KEY_T, KEY_H },
@@ -367,18 +376,20 @@ vector<vector<Uint16>> _consonantTable = {
     { KEY_W | END_CONSONANT_MASK},
     { KEY_J | END_CONSONANT_MASK},
 };
+extern const VnTable<VnRow16> _consonantTable = {kConsonantTable, VN_COUNT(kConsonantTable)};
 
-vector<vector<Uint16>> _endConsonantTable = {
+static constexpr VnRow16 kEndConsonantTable[] = {
     { KEY_T }, { KEY_P }, { KEY_C }, { KEY_N }, { KEY_M },
     { KEY_G | END_CONSONANT_MASK }, { KEY_K | END_CONSONANT_MASK }, { KEY_H | END_CONSONANT_MASK },
     { KEY_C, KEY_H }, { KEY_N, KEY_H }, { KEY_N, KEY_G },
 };
+extern const VnTable<VnRow16> _endConsonantTable = {kEndConsonantTable, VN_COUNT(kEndConsonantTable)};
 
-vector<Uint16> _standaloneWbad = {
+extern const VnRow<Uint16, 8> _standaloneWbad = {
     KEY_W, KEY_E, KEY_Y, KEY_F, KEY_J, KEY_K, KEY_Z
 };
 
-vector<vector<Uint16>> _doubleWAllowed = {
+static constexpr VnRow16 kDoubleWAllowed[] = {
     {KEY_T, KEY_R},
     {KEY_T, KEY_H},
     {KEY_C, KEY_H},
@@ -389,6 +400,7 @@ vector<vector<Uint16>> _doubleWAllowed = {
     {KEY_P, KEY_H},
     {KEY_G, KEY_H},
 };
+extern const VnTable<VnRow16> _doubleWAllowed = {kDoubleWAllowed, VN_COUNT(kDoubleWAllowed)};
 
 
 /* Unicode (precomposed) characters for each key with its tone/mark (zero-heap flat lookup). */

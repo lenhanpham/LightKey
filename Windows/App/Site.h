@@ -20,4 +20,8 @@ void reloadSettings();
 bool focusedIsPassword();
 /// Re-checks the focused control soon (call on focus events, with the event's hwnd, idObject and idChild); does not block.
 void pollPassword(HWND hwnd, LONG idObject, LONG idChild);
+/// A key or button went down, or another window came to the front (called from the hooks on every such event, so it
+/// is only an atomic store and load unless the worker is idle). The worker polls every second only while the user is
+/// active (~10 s after the last call or focus event) and otherwise sleeps until woken here.
+void noteInput();
 }}

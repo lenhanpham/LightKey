@@ -1,6 +1,9 @@
 // LightKey for Windows: tray icon (V / E), menu, and the message loop the hooks need.
 #include <windows.h>
 #include <shellapi.h>
+#include <objbase.h>
+#include <imm.h>
+#include <wtsapi32.h>
 #include <string>
 #include <vector>
 #include <ctime>
@@ -21,6 +24,9 @@
 #pragma comment(lib, "shell32.lib")
 #pragma comment(lib, "gdi32.lib")
 #pragma comment(lib, "advapi32.lib")
+#pragma comment(lib, "ole32.lib")
+#pragma comment(lib, "imm32.lib")
+#pragma comment(lib, "wtsapi32.lib")
 
 static const UINT WM_TRAY = WM_APP + 1;
 static const UINT WM_LIGHTKEY_SETLANG = WM_APP + 2;   // tests: wParam = language (0 English, 1 Vietnamese)
@@ -32,6 +38,7 @@ static const UINT TIMER_TRIM = 2;
 static const UINT TIMER_UPDATE_STARTUP = 3;
 static const UINT TIMER_UPDATE_HOURLY = 4;
 static const UINT TIMER_TRAY_CLICK = 5;
+static const UINT TIMER_IDLE = 6;   // every minute: trims once per idle period
 static bool _trayClickPending = false;
 static bool _ignoreNextTrayLButtonUp = false;
 enum { UI_SETTINGS = 1, UI_FIRSTRUN = 2, UI_ABOUT = 3, UI_GUIDE = 4, UI_LOG = 5, UI_EMOJI = 6 };
@@ -41,13 +48,32 @@ static void trimWorkingSet() {
     SetProcessWorkingSetSize(GetCurrentProcess(), (SIZE_T)-1, (SIZE_T)-1);
 }
 
-static void launchChildArgs(const wchar_t* args) {
+/// Short-lived helper children only: low memory priority (their pages leave RAM first), and EcoQoS for the ones that
+/// show nothing. Never the tray: a page fault inside the low-level hooks could pass LowLevelHooksTimeout, and Windows
+/// silently removes the hook. Looked up at run time: SetProcessInformation is Windows 8+, power throttling 10 1709+;
+/// the classes and structs are spelled out so older SDK headers don't matter.
+static void lowerChildPriority(bool ecoQos) {
+    typedef BOOL (WINAPI *SetProcessInformationFn)(HANDLE, int, LPVOID, DWORD);
+    auto setInfo = (SetProcessInformationFn)GetProcAddress(GetModuleHandleW(L"kernel32.dll"), "SetProcessInformation");
+    if (!setInfo) return;
+    struct { ULONG MemoryPriority; } mem = {2 /* MEMORY_PRIORITY_LOW */};
+    setInfo(GetCurrentProcess(), 0 /* ProcessMemoryPriority */, &mem, sizeof(mem));
+    if (ecoQos) {
+        struct { ULONG Version, ControlMask, StateMask; } power = {1 /* PROCESS_POWER_THROTTLING_CURRENT_VERSION */,
+            1 /* PROCESS_POWER_THROTTLING_EXECUTION_SPEED */, 1 /* on */};
+        setInfo(GetCurrentProcess(), 4 /* ProcessPowerThrottling */, &power, sizeof(power));
+    }
+}
+
+/// allowForeground: what the child opens may come to the front, as when the tray opened it itself.
+static void launchChildArgs(const wchar_t* args, bool allowForeground = false) {
     wchar_t exe[MAX_PATH] = {0};
     if (!GetModuleFileNameW(nullptr, exe, MAX_PATH)) return;
     std::wstring cmd = L"\"" + std::wstring(exe) + L"\" " + args;
     STARTUPINFOW si = {sizeof(si)};
     PROCESS_INFORMATION pi = {};
     if (CreateProcessW(exe, &cmd[0], nullptr, nullptr, FALSE, 0, nullptr, nullptr, &si, &pi)) {
+        if (allowForeground) AllowSetForegroundWindow(pi.dwProcessId);
         CloseHandle(pi.hThread);
         CloseHandle(pi.hProcess);
     }
@@ -56,6 +82,19 @@ static void launchChildArgs(const wchar_t* args) {
 /// Runs update checks in a short-lived child process so WinHTTP/TLS DLLs are never loaded into LightKeyTray.
 static void launchUpdater(bool manual) {
     launchChildArgs(manual ? L"--update-manual" : L"--update-check");
+}
+
+/// The --open-url child: ShellExecute (the shell, COM, the browser's URL handler) stays out of LightKeyTray. Only names
+/// LightKey knows: the command line never carries a URL to open.
+static int openNamedUrl(const wchar_t* cmdLine) {
+    const wchar_t* url = nullptr;
+    if (wcsstr(cmdLine, L"--open-url feedback")) url = L"https://lightkey.app/feedback?platform=windows&v=" LIGHTKEY_VERSION_W;
+    if (!url) return 1;
+    HRESULT co = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);   // ShellExecute may hand the URL to a COM handler
+    AllowSetForegroundWindow(ASFW_ANY);   // the browser comes to the front (the tray passed its foreground right on to this child)
+    ShellExecuteW(nullptr, L"open", url, nullptr, nullptr, SW_SHOWNORMAL);
+    if (SUCCEEDED(co)) CoUninitialize();
+    return 0;
 }
 
 static void checkDailyUpdateDue() {
@@ -144,6 +183,30 @@ static int runUiHelper(HINSTANCE inst, int mode) {
 
 static HWND _hwnd; static NOTIFYICONDATAW _nid = {};
 static HICON _iconV, _iconE;
+
+/// (Re)arms the one-shot working-set trim: SetTimer with the same id restarts it, so a burst of events trims once, ms
+/// after the last of them (the menu, a language switch and its first sound, a new site, the start).
+static void scheduleTrim(UINT ms) { if (_hwnd) SetTimer(_hwnd, TIMER_TRIM, ms, nullptr); }
+static bool _idleTrimmed = false;     // trimmed in this idle period (or at the lock screen); input clears it
+static bool _wtsRegistered = false;   // WM_WTSSESSION_CHANGE comes (retried each minute if the session service wasn't up yet)
+static void checkIdle() {
+    LASTINPUTINFO li = {sizeof(li)};
+    if (GetLastInputInfo(&li)) {
+        DWORD idle = GetTickCount() - li.dwTime;   // unsigned: right across the 49-day wrap
+        if (idle < 2 * 60 * 1000) _idleTrimmed = false;
+        else if (!_idleTrimmed) { _idleTrimmed = true; trimWorkingSet(); }
+    }
+    if (!_wtsRegistered) _wtsRegistered = WTSRegisterSessionNotification(_hwnd, NOTIFY_FOR_THIS_SESSION) != FALSE;
+}
+/// The typing log's 10 s flush timer runs only while the log is on; turning it off writes out what is pending. Called
+/// after every reloadSettings() in this process (the menu, WM_LIGHTKEY_RELOAD from the --ui helper and tests, the start).
+static bool _flushTimerOn = false;
+static void syncFlushTimer() {
+    bool on = lightkey::core::typingLogEnabled();
+    if (on == _flushTimerOn) return;
+    if (on) _flushTimerOn = SetTimer(_hwnd, TIMER_FLUSH, 10000, nullptr) != 0;
+    else { KillTimer(_hwnd, TIMER_FLUSH); _flushTimerOn = false; lightkey::core::flushTypingLog(); }
+}
 
 /// Tray glyph: outlined block E or V (no border), like E.jpeg / V.jpeg.
 /// Both letters share one cap height, top line and stroke so switching E <-> V looks like one font;
@@ -234,7 +297,7 @@ static void updateTray(int lang) {
     wcscpy_s(_nid.szTip, lang ? L"LightKey – Tiếng Việt" : L"LightKey – English");
     Shell_NotifyIconW(NIM_MODIFY, &_nid);
 }
-static void toggle(const wchar_t* key, int fallback) { lightkey::prefs::setInt(key, !lightkey::prefs::getInt(key, fallback)); lightkey::core::reloadSettings(); }
+static void toggle(const wchar_t* key, int fallback) { lightkey::prefs::setInt(key, !lightkey::prefs::getInt(key, fallback)); lightkey::core::reloadSettings(); syncFlushTimer(); }
 static std::wstring hotkeyLabel() {
     int hk = lightkey::prefs::getInt(L"SwitchKeyStatus", 0); if (!hk) hk = 0x7A000206;
     std::wstring t; if (hk & 0x100) t += L"Ctrl+"; if (hk & 0x200) t += L"Alt+"; if (hk & 0x800) t += L"Shift+"; if (hk & 0x400) t += L"Win+";
@@ -266,6 +329,7 @@ static void showMenu() {
     TrackPopupMenu(m, TPM_RIGHTBUTTON | TPM_BOTTOMALIGN, pt.x, pt.y, 0, _hwnd, nullptr);
     PostMessageW(_hwnd, WM_NULL, 0, 0);   // or the next menu vanishes at once (TrackPopupMenu remarks)
     DestroyMenu(m);
+    scheduleTrim(10000);   // the menu and the app name it read (version.dll) are done with
 }
 static LRESULT CALLBACK wndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
     using namespace lightkey;
@@ -303,7 +367,7 @@ static LRESULT CALLBACK wndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
         case ID_SETTINGS: launchUiHelper(UI_SETTINGS); break;
         case ID_UPDATE: launchUpdater(true); break;
         case ID_ABOUT: launchUiHelper(UI_ABOUT); break;
-        case ID_FEEDBACK: ShellExecuteW(nullptr, L"open", L"https://lightkey.app/feedback?platform=windows&v=" LIGHTKEY_VERSION_W, nullptr, nullptr, SW_SHOWNORMAL); break;
+        case ID_FEEDBACK: launchChildArgs(L"--open-url feedback", true); break;   // not ShellExecute here: the shell would stay loaded in the tray
         case ID_GUIDE: launchUiHelper(UI_GUIDE); break;
         case ID_LOGTOGGLE: toggle(L"TypingLogEnabled", 0); break;
         case ID_LOG: launchUiHelper(UI_LOG); break;
@@ -313,7 +377,7 @@ static LRESULT CALLBACK wndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
     case WM_APP + 3: launchUiHelper(UI_SETTINGS); return 0;
     case updater::WM_UPDATER: updater::onEvent(wp); return 0;
     case WM_LIGHTKEY_SETLANG: core::setLanguageQuiet((int)wp); return 1;
-    case WM_LIGHTKEY_RELOAD: core::reloadSettings(); return 1;
+    case WM_LIGHTKEY_RELOAD: core::reloadSettings(); syncFlushTimer(); return 1;
     case core::WM_LIGHTKEY_GETLANG: return core::language();
     case core::WM_LIGHTKEY_SETLANG_USER: core::setLanguageByUser((int)wp); return 0;
     case core::WM_LIGHTKEY_RESET_TYPING: core::resetTyping(); return 0;
@@ -337,12 +401,17 @@ static LRESULT CALLBACK wndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
         else if (wp == TIMER_TRIM) { KillTimer(h, TIMER_TRIM); trimWorkingSet(); }
         else if (wp == TIMER_UPDATE_STARTUP) { KillTimer(h, TIMER_UPDATE_STARTUP); checkDailyUpdateDue(); }
         else if (wp == TIMER_UPDATE_HOURLY) checkDailyUpdateDue();
+        else if (wp == TIMER_IDLE) checkIdle();
         else if (wp == TIMER_TRAY_CLICK) {
             KillTimer(h, TIMER_TRAY_CLICK);
             if (_trayClickPending) { _trayClickPending = false; core::setLanguageByUser(!core::language()); }
         }
         return 0;
-    case site::WM_SITE: { HWND w; std::wstring host = site::lastHost(&w); if (w == GetForegroundWindow()) core::onSiteChanged(host); return 0; }
+    case site::WM_SITE: {
+        HWND w; std::wstring host = site::lastHost(&w); if (w == GetForegroundWindow()) core::onSiteChanged(host);
+        static std::wstring trimmedHost; if (host != trimmedHost) { trimmedHost = host; scheduleTrim(15000); }   // a new site: trim once things settle
+        return 0; }
+    case WM_WTSSESSION_CHANGE: if (wp == WTS_SESSION_LOCK) { _idleTrimmed = true; trimWorkingSet(); } return 0;   // Win+L: nobody types for a while
     case WM_SETTINGCHANGE: {
         if (!lp || wcscmp((LPCWSTR)lp, L"ImmersiveColorSet") != 0) return 0;   // a theme change: every other setting broadcast is ignored
         bool dark = darkTaskbar(); UINT dpi = GetDpiForWindow(h);
@@ -354,7 +423,8 @@ static LRESULT CALLBACK wndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
         if (_iconV) DestroyIcon(_iconV); if (_iconE) DestroyIcon(_iconE);
         _iconV = makeIcon(L'V', dark, dpi); _iconE = makeIcon(L'E', dark, dpi);
         updateTray(core::language()); return 0; }
-    case WM_DESTROY: core::stop(); Shell_NotifyIconW(NIM_DELETE, &_nid); if (_iconV) DestroyIcon(_iconV); if (_iconE) DestroyIcon(_iconE); PostQuitMessage(0); return 0;
+    case WM_ENDSESSION: if (wp) core::flushForExit(); return 0;   // sign-out / shutdown may end the process without WM_DESTROY
+    case WM_DESTROY: core::stop(); if (_wtsRegistered) WTSUnRegisterSessionNotification(h); Shell_NotifyIconW(NIM_DELETE, &_nid); if (_iconV) DestroyIcon(_iconV); if (_iconE) DestroyIcon(_iconE); PostQuitMessage(0); return 0;
     }
     return DefWindowProcW(h, msg, wp, lp);
 }
@@ -363,9 +433,14 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR cmdLine, int) {
     lightkey::crash::install();           // a crash leaves a text report (no typed text) for the next launch
     lightkey::crash::selfTestIfAsked();   // hidden: --crash-self-test
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
-    // Out-of-process updater child (--update-check / --update-manual): keeps WinHTTP/TLS out of LightKeyTray
-    if (cmdLine && wcsstr(cmdLine, L"--update-manual")) return lightkey::updater::runOutOfProcess(true);
-    if (cmdLine && wcsstr(cmdLine, L"--update-check")) return lightkey::updater::runOutOfProcess(false);
+    // Out-of-process updater child (--update-check / --update-manual): keeps WinHTTP/TLS out of LightKeyTray. Low memory
+    // priority; EcoQoS only for the silent daily check (the manual one talks to the user)
+    if (cmdLine && wcsstr(cmdLine, L"--update-manual")) { lowerChildPriority(false); return lightkey::updater::runOutOfProcess(true); }
+    if (cmdLine && wcsstr(cmdLine, L"--update-check")) { lowerChildPriority(true); return lightkey::updater::runOutOfProcess(false); }
+    // Crash report child (--crash-send "<filename>", started by crash::checkAtLaunch): the question and upload, out of LightKeyTray
+    if (cmdLine && wcsstr(cmdLine, L"--crash-send")) { lowerChildPriority(false); return lightkey::crash::runOutOfProcess(cmdLine); }
+    // --open-url <name>: one of LightKey's pages in the browser, out of LightKeyTray
+    if (cmdLine && wcsstr(cmdLine, L"--open-url")) return openNamedUrl(cmdLine);
     // Out-of-process UI helper mode (--ui <mode>): runs only the requested UI window(s) and exits on close
     if (cmdLine && wcsstr(cmdLine, L"--ui")) {
         int mode = UI_SETTINGS;
@@ -384,6 +459,9 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR cmdLine, int) {
     }
     if (lightkey::updater::installPendingAtLaunch()) return 0;   // an update downloaded earlier installs now and relaunches LightKey
     lightkey::prefs::migrateFromOpenKey();
+    // The tray has no text input: keep the IME / Text Services Framework DLLs out of the resident process. Before its
+    // first window; never in --ui mode (Settings and the Guide have text fields).
+    ImmDisableIME((DWORD)-1);
     WNDCLASSW wc = {}; wc.lpfnWndProc = wndProc; wc.hInstance = inst; wc.lpszClassName = L"LightKeyTray";
     RegisterClassW(&wc);
     // hidden top-level, not HWND_MESSAGE: a message-only window gets no broadcasts (TaskbarCreated, WM_SETTINGCHANGE);
@@ -396,6 +474,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR cmdLine, int) {
     Shell_NotifyIconW(NIM_ADD, &_nid);
     lightkey::core::setLanguageObserver([](int lang) {
         updateTray(lang);
+        scheduleTrim(10000);   // after a switch (the first one loads the sound): SetTimer just restarts the countdown
         if (HWND uih = FindWindowW(L"LightKeyUIHelper", nullptr))
             PostMessageW(uih, lightkey::core::WM_LIGHTKEY_LANG_CHANGED, (WPARAM)lang, 0);
     });
@@ -403,11 +482,13 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR cmdLine, int) {
     updateTray(lightkey::core::language());
     lightkey::core::setEmojiHotkeyHandler([] { PostMessageW(_hwnd, WM_LIGHTKEY_EMOJI, 0, 0); });   // not inside the hook: opening can take a moment
     if (!lightkey::prefs::has(L"FirstRunDone")) launchUiHelper(UI_FIRSTRUN);
-    SetTimer(_hwnd, TIMER_FLUSH, 10000, nullptr);
-    SetTimer(_hwnd, TIMER_TRIM, 5000, nullptr);
+    syncFlushTimer();   // the typing-log flush timer, only while the log is on
+    scheduleTrim(5000);
+    SetTimer(_hwnd, TIMER_IDLE, 60 * 1000, nullptr);
+    _wtsRegistered = WTSRegisterSessionNotification(_hwnd, NOTIFY_FOR_THIS_SESSION) != FALSE;   // trims at the lock screen
     SetTimer(_hwnd, TIMER_UPDATE_STARTUP, 20000, nullptr);
     SetTimer(_hwnd, TIMER_UPDATE_HOURLY, 60 * 60 * 1000, nullptr);
-    lightkey::crash::checkAtLaunch();   // after a crash: ask to send the report (on its own thread)
+    lightkey::crash::checkAtLaunch();   // after a crash: ask to send the report (in a --crash-send child)
     lightkey::site::start(_hwnd);   // per-website memory and password fields, read off the hook thread
     MSG msg; while (GetMessageW(&msg, nullptr, 0, 0)) { TranslateMessage(&msg); DispatchMessageW(&msg); }
     ReleaseMutex(single); CloseHandle(single);

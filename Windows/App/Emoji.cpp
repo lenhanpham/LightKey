@@ -420,6 +420,8 @@ static ID2D1Factory* _d2d; static IDWriteFactory* _dw; static ID2D1HwndRenderTar
 static IDWriteTextFormat *_fSearch, *_fHeader, *_fFooter, *_fEmoji, *_fEmojiFooter, *_fTone, *_fWordmark, *_fBadge, *_fEmpty;
 static ID2D1SolidColorBrush *_bText, *_bSecondary, *_bTertiary, *_bBrand, *_bBrandSoft, *_bSep, *_bBadge, *_bSelect;
 static float _dpi = 96;
+static ID2D1Bitmap* _iconBmp = nullptr;   // the footer's app icon, made once per render target (dropGraphics releases it)
+static int _iconBmpPx = 0;                // ... at this pixel size (16 DIP at the DPI it was made for)
 static const D2D1_COLOR_F BRAND = D2D1::ColorF(0x4F46E5);
 static const UINT TIMER_CARET = 1;
 static const UINT TIMER_UNLOAD = 2;
@@ -440,7 +442,13 @@ static void ensureGraphics() {
     }
     if (!_rt && _d2d && _win) {
         RECT rc; GetClientRect(_win, &rc);
-        _d2d->CreateHwndRenderTarget(D2D1::RenderTargetProperties(), D2D1::HwndRenderTargetProperties(_win, D2D1::SizeU(rc.right, rc.bottom)), &_rt);
+        // software rendering (UiHardwareRender = 1: the GPU as before): the popup is small, and the GPU driver's DLLs stay
+        // out of the --ui process; colour emoji draw the same. If a software target can't be made, the default one.
+        bool hw = prefs::getInt(L"UiHardwareRender", 0) != 0;
+        D2D1_HWND_RENDER_TARGET_PROPERTIES hp = D2D1::HwndRenderTargetProperties(_win, D2D1::SizeU(rc.right, rc.bottom));
+        if (FAILED(_d2d->CreateHwndRenderTarget(D2D1::RenderTargetProperties(hw ? D2D1_RENDER_TARGET_TYPE_DEFAULT : D2D1_RENDER_TARGET_TYPE_SOFTWARE), hp, &_rt)) || !_rt) {
+            _rt = nullptr; _d2d->CreateHwndRenderTarget(D2D1::RenderTargetProperties(), hp, &_rt);
+        }
         if (_rt) {
             _rt->SetDpi(_dpi, _dpi);
             _rt->CreateSolidColorBrush(D2D1::ColorF(0x000000), &_bText); _rt->CreateSolidColorBrush(D2D1::ColorF(0x6E6E73), &_bSecondary);
@@ -451,6 +459,7 @@ static void ensureGraphics() {
     }
 }
 static void dropGraphics() {
+    if (_iconBmp) { _iconBmp->Release(); _iconBmp = nullptr; } _iconBmpPx = 0;   // belongs to the render target
     for (auto** b : {&_bText, &_bSecondary, &_bTertiary, &_bBrand, &_bBrandSoft, &_bSep, &_bBadge, &_bSelect}) if (*b) { (*b)->Release(); *b = nullptr; }
     if (_rt) { _rt->Release(); _rt = nullptr; }
 }
@@ -516,22 +525,34 @@ static void paint() {
     float wx = tr.left - 10 - 10; float keyW = textWidth(L"Key", _fWordmark), lightW = textWidth(L"Light", _fWordmark);
     text(L"Key", _fWordmark, D2D1::RectF(wx - keyW, fy, wx, HEIGHT), _bBrand); wx -= keyW;
     text(L"Light", _fWordmark, D2D1::RectF(wx - lightW, fy, wx, HEIGHT), _bText); wx -= lightW + 5;
-    HICON icon = nullptr;   // 16 DIP at the window's DPI, loaded at that exact pixel size so D2D never rescales it
+    // 16 DIP at the window's DPI, loaded at that exact pixel size so D2D never rescales it; converted once per render
+    // target and DPI (the caret blinks a frame every 530 ms), not on every frame
     int iconPx = (int)(16 * _dpi / 96.0f + 0.5f);
-    if (FAILED(LoadIconWithScaleDown(_inst, MAKEINTRESOURCEW(IDI_APP), iconPx, iconPx, &icon)) || !icon)
+    if (_iconBmp && _iconBmpPx != iconPx) { _iconBmp->Release(); _iconBmp = nullptr; _iconBmpPx = 0; }
+    HICON icon = nullptr;
+    if (!_iconBmp && (FAILED(LoadIconWithScaleDown(_inst, MAKEINTRESOURCEW(IDI_APP), iconPx, iconPx, &icon)) || !icon))
         icon = (HICON)LoadImageW(_inst, MAKEINTRESOURCEW(IDI_APP), IMAGE_ICON, iconPx, iconPx, LR_DEFAULTCOLOR);
-    if (icon) {   // the app icon through GDI on the same surface, after D2D is done with this frame
+    if (icon) {   // the app icon's pixels, premultiplied, as a bitmap of this render target
         ICONINFO ii; if (GetIconInfo(icon, &ii)) {
-            BITMAP bm; GetObject(ii.hbmColor, sizeof(bm), &bm); std::vector<DWORD> px(bm.bmWidth * bm.bmHeight);
-            BITMAPINFO bi = {}; bi.bmiHeader.biSize = sizeof(bi.bmiHeader); bi.bmiHeader.biWidth = bm.bmWidth; bi.bmiHeader.biHeight = -bm.bmHeight; bi.bmiHeader.biPlanes = 1; bi.bmiHeader.biBitCount = 32; bi.bmiHeader.biCompression = BI_RGB;
-            HDC dc = GetDC(nullptr); GetDIBits(dc, ii.hbmColor, 0, bm.bmHeight, px.data(), &bi, DIB_RGB_COLORS); ReleaseDC(nullptr, dc);
-            for (auto& p : px) { BYTE a = p >> 24; if (a && a < 255) { BYTE r = (BYTE)(((p >> 16) & 255) * a / 255), g = (BYTE)(((p >> 8) & 255) * a / 255), b = (BYTE)((p & 255) * a / 255); p = (a << 24) | (r << 16) | (g << 8) | b; } }
-            ID2D1Bitmap* bmp = nullptr; _rt->CreateBitmap(D2D1::SizeU(bm.bmWidth, bm.bmHeight), px.data(), bm.bmWidth * 4, D2D1::BitmapProperties(D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED)), &bmp);
-            if (bmp) { _rt->DrawBitmap(bmp, D2D1::RectF(wx - 16, fy + 14, wx, fy + 30), 0.85f); bmp->Release(); }
-            DeleteObject(ii.hbmColor); DeleteObject(ii.hbmMask);
+            BITMAP bm = {};
+            if (ii.hbmColor && GetObject(ii.hbmColor, sizeof(bm), &bm) && bm.bmWidth > 0 && bm.bmHeight > 0) {
+                std::vector<DWORD> px((size_t)bm.bmWidth * bm.bmHeight);
+                BITMAPINFO bi = {}; bi.bmiHeader.biSize = sizeof(bi.bmiHeader); bi.bmiHeader.biWidth = bm.bmWidth; bi.bmiHeader.biHeight = -bm.bmHeight; bi.bmiHeader.biPlanes = 1; bi.bmiHeader.biBitCount = 32; bi.bmiHeader.biCompression = BI_RGB;
+                HDC dc = GetDC(nullptr);
+                int copied = dc ? GetDIBits(dc, ii.hbmColor, 0, bm.bmHeight, px.data(), &bi, DIB_RGB_COLORS) : 0;
+                if (dc) ReleaseDC(nullptr, dc);
+                if (copied == bm.bmHeight) {   // only cache complete pixels; a transient failure retries on the next paint
+                    for (auto& p : px) { BYTE a = p >> 24; if (a && a < 255) { BYTE r = (BYTE)(((p >> 16) & 255) * a / 255), g = (BYTE)(((p >> 8) & 255) * a / 255), b = (BYTE)((p & 255) * a / 255); p = (a << 24) | (r << 16) | (g << 8) | b; } }
+                    _rt->CreateBitmap(D2D1::SizeU(bm.bmWidth, bm.bmHeight), px.data(), bm.bmWidth * 4, D2D1::BitmapProperties(D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED)), &_iconBmp);
+                    if (_iconBmp) _iconBmpPx = iconPx;
+                }
+            }
+            if (ii.hbmColor) DeleteObject(ii.hbmColor);
+            if (ii.hbmMask) DeleteObject(ii.hbmMask);
         }
         DestroyIcon(icon);
     }
+    if (_iconBmp) _rt->DrawBitmap(_iconBmp, D2D1::RectF(wx - 16, fy + 14, wx, fy + 30), 0.85f);
     if (_rt->EndDraw() == D2DERR_RECREATE_TARGET) dropGraphics();
 }
 

@@ -378,7 +378,7 @@ void checkSpelling(const bool& forceCheckVowel=false) {
             _spellingVowelOK = false;
             //check correct combined vowel
             if (k - j > 1 && forceCheckVowel) {
-                vector<vector<Uint32>>& vowelSet = _vowelCombine[CHR(j)];
+                const VnTable<VnRow32>& vowelSet = _vowelCombine[CHR(j)];
                 for (l = 0; l < vowelSet.size(); l++) {
                     _spellingFlag = false;
                     for (ii = 1; ii < vowelSet[l].size(); ii++) {
@@ -648,7 +648,7 @@ void startNewSession() {
     _longWordHelper.clear();
 }
 
-void checkCorrectVowel(vector<vector<Uint16>>& charset, int& i, int& k, const Uint16& markKey) {
+void checkCorrectVowel(const VnTable<VnRow16>& charset, int& i, int& k, const Uint16& markKey) {
     //ignore "qu" case
     if (_index >= 2 && CHR(_index-1) == KEY_U && CHR(_index-2) == KEY_Q) {
         isCorect = false;
@@ -792,7 +792,7 @@ void removeMark() {
 }
 
 bool canHasEndConsonant() {
-    vector<vector<Uint32>>& vo = _vowelCombine[CHR(VSI)];
+    const VnTable<VnRow32>& vo = _vowelCombine[CHR(VSI)];
     for (ii = 0; ii < vo.size(); ii++) {
         kk = VSI;
         for (iii = 1; iii < vo[ii].size(); iii++) {
@@ -1281,7 +1281,7 @@ void handleMainKey(const Uint16& data, const bool& isCaps) {
     //if is mark key
     if (IS_MARK_KEY(data)) {
         for (auto& vowelEntry : _vowelForMark) {
-            vector<vector<Uint16>>& charset = vowelEntry.second;
+            const VnTable<VnRow16>& charset = vowelEntry.second;
             isCorect = false;
             isChanged = false;
             k = _index;
@@ -1321,7 +1321,7 @@ void handleMainKey(const Uint16& data, const bool& isCaps) {
     
     //check Vowel
     keyForAEO = data;
-    vector<vector<Uint16>>& charset = _vowel[keyForAEO];
+    const VnTable<VnRow16>& charset = _vowel[keyForAEO];
     isCorect = false;
     isChanged = false;
     k = _index;
@@ -1613,16 +1613,11 @@ int vAutoSwitchLastSide = -1;
 static std::unordered_map<std::string, int>* _asBigrams = nullptr;   //loaded at run time (tests) instead of the built-in table
 static float _asBigramWeight = AS_BIGRAM_W;
 static int _asBigramMin = 3;
-static int asBuiltInPair(const std::string& key) {
-    size_t tab = key.find('\t');
-    if (tab == std::string::npos || tab == 0 || tab + 1 >= key.size()) return 0;
-    char w1[128];
-    if (tab >= sizeof(w1)) return 0;
-    memcpy(w1, key.data(), tab);
-    w1[tab] = 0;
+static int asBuiltInPair(const char* w1, const char* w2) {
+    if (!w1 || !*w1 || !w2 || !*w2) return 0;
     int id1 = asFcFind(kBigramW1Data, kBigramW1BlockOffsets, kBigramW1Count, w1);
     if (id1 < 0) return 0;
-    int id2 = asFcFind(kBigramW2Data, kBigramW2BlockOffsets, kBigramW2Count, key.c_str() + tab + 1);
+    int id2 = asFcFind(kBigramW2Data, kBigramW2BlockOffsets, kBigramW2Count, w2);
     if (id2 < 0) return 0;
     unsigned int lo = kBigramW1Start[id1], hi = kBigramW1Start[id1 + 1];
     while (lo < hi) {
@@ -1645,19 +1640,22 @@ void vAutoSwitchSetBigrams(const char* path, const float& weight, const int& min
     }
     fclose(f);
 }
-static std::string asUtf8(const Uint16* t, int n) {
-    std::string s;
+static int asUtf8(const Uint16* t, int n, char* out, int cap) {
+    int k = 0;
     for (int i = 0; i < n; i++) { unsigned c = t[i];
-        if (c < 0x80) s += (char)c; else if (c < 0x800) { s += (char)(0xC0 | c >> 6); s += (char)(0x80 | (c & 63)); }
-        else { s += (char)(0xE0 | c >> 12); s += (char)(0x80 | ((c >> 6) & 63)); s += (char)(0x80 | (c & 63)); } }
-    return s;
+        int need = c < 0x80 ? 1 : (c < 0x800 ? 2 : 3);
+        if (k + need >= cap) return -1;
+        if (c < 0x80) out[k++] = (char)c;
+        else if (c < 0x800) { out[k++] = (char)(0xC0 | c >> 6); out[k++] = (char)(0x80 | (c & 63)); }
+        else { out[k++] = (char)(0xE0 | c >> 12); out[k++] = (char)(0x80 | ((c >> 6) & 63)); out[k++] = (char)(0x80 | (c & 63)); } }
+    out[k] = 0; return k;
 }
-/** The word as it shows (lowercase): the letters, or their Vietnamese reading. */
-static bool asSurface(const char* letters, const bool& vietnamese, std::string& out) {
-    if (!vietnamese) { out = letters; return true; }
+/** The word as it shows (lowercase): the letters, or their Vietnamese reading (written into buf, no heap). */
+static const char* asSurface(const char* letters, const bool& vietnamese, char* buf, int cap) {
+    if (!vietnamese) return letters;
     Uint16 t[64]; int n = 0;
-    if (vAutoSwitchWordScore(1, letters, t, &n) <= AS_MISSING || n <= 0) return false;
-    out = asUtf8(t, n); return true;
+    if (vAutoSwitchWordScore(1, letters, t, &n) <= AS_MISSING || n <= 0) return nullptr;
+    return asUtf8(t, n, buf, cap) >= 0 ? buf : nullptr;
 }
 // Triples (D34, experiment): the two words before. Loaded at run time for now; off when not loaded.
 static std::unordered_map<std::string, int>* _asTrigrams = nullptr;
@@ -1676,13 +1674,15 @@ void vAutoSwitchSetTrigrams(const char* path, const float& weight, const int& mi
     }
     fclose(f);
 }
-static bool asSurface(const char* letters, const bool& vietnamese, std::string& out);
 /** Like asBigramVote, with the two words before ("cho con" + bú/bus). 0 when the triple is too rare. */
 static int asTrigramVote(const char* p2Letters, const bool& p2Vietnamese, const char* p1Letters, const bool& p1Vietnamese, const char* letters) {
     if (!_asTrigrams || _asTrigramWeight <= 0) return 0;
-    std::string a, b, vn;
-    if (!asSurface(p2Letters, p2Vietnamese, a) || !asSurface(p1Letters, p1Vietnamese, b) || !asSurface(letters, true, vn)) return 0;
-    auto get = [&](const std::string& w) { auto it = _asTrigrams->find(a + "\t" + b + "\t" + w); return it == _asTrigrams->end() ? 0 : it->second; };
+    char ba[200], bb[200], bvn[200];
+    const char* a = asSurface(p2Letters, p2Vietnamese, ba, sizeof(ba));
+    const char* b = asSurface(p1Letters, p1Vietnamese, bb, sizeof(bb));
+    const char* vn = asSurface(letters, true, bvn, sizeof(bvn));
+    if (!a || !b || !vn) return 0;
+    auto get = [&](const char* w) { auto it = _asTrigrams->find(std::string(a) + "\t" + b + "\t" + w); return it == _asTrigrams->end() ? 0 : it->second; };
     int cv = get(vn), ce = get(letters);
     if (cv + ce < _asTrigramMin) return 0;
     double v = 10 * log10((cv + 0.5) / (ce + 0.5));
@@ -1693,12 +1693,13 @@ static int asTrigramVote(const char* p2Letters, const bool& p2Vietnamese, const 
 /** > 0: the Vietnamese reading follows prev more often, < 0: the English one (10 = 10x); 0: no data. */
 static int asBigramVote(const char* prevLetters, const bool& prevVietnamese, const char* letters) {
     if (_asBigramWeight <= 0) return 0;
-    std::string p, vn;
-    if (!asSurface(prevLetters, prevVietnamese, p) || !asSurface(letters, true, vn)) return 0;
-    auto get = [&](const std::string& w) {
-        std::string key = p + "\t" + w;
-        if (!_asBigrams) return asBuiltInPair(key);
-        auto it = _asBigrams->find(key); return it == _asBigrams->end() ? 0 : it->second; };
+    char bp[200], bvn[200];
+    const char* p = asSurface(prevLetters, prevVietnamese, bp, sizeof(bp));
+    const char* vn = asSurface(letters, true, bvn, sizeof(bvn));
+    if (!p || !vn) return 0;
+    auto get = [&](const char* w) {
+        if (!_asBigrams) return asBuiltInPair(p, w);
+        auto it = _asBigrams->find(std::string(p) + "\t" + w); return it == _asBigrams->end() ? 0 : it->second; };
     int cv = get(vn), ce = get(letters);
     if (cv + ce < _asBigramMin) return 0;
     double v = 10 * log10((cv + 0.5) / (ce + 0.5));
@@ -1736,9 +1737,10 @@ static bool asCapitalisedOnly(const Uint32* keys, const int& count) {
 /** > 0: the capitalised Vietnamese reading ("Mã") is the one written mid-sentence, < 0: the English one ("Max"). */
 static int asCapVote(const char* letters) {
     if (!_asCapMid) return 0;
-    std::string vn;
-    if (!asSurface(letters, true, vn)) return 0;
-    auto get = [&](const std::string& w) { auto it = _asCapMid->find(w); return it == _asCapMid->end() ? 0 : it->second; };
+    char bvn[200];
+    const char* vn = asSurface(letters, true, bvn, sizeof(bvn));
+    if (!vn) return 0;
+    auto get = [&](const char* w) { auto it = _asCapMid->find(w); return it == _asCapMid->end() ? 0 : it->second; };
     int cv = get(vn), ce = get(letters);
     if (cv + ce < _asCapMidMin) return 0;
     double v = 10 * log10((cv + 0.5) / (ce + 0.5));
@@ -1753,12 +1755,13 @@ static int asCapVote(const char* letters) {
  *  ("í", "cả") is followed by this word more often than the English one ("is", "car"); 0 without data. */
 static int asNextPairVote(const char* prevLetters, const char* nextLetters) {
     if (_asBigramWeight <= 0) return 0;
-    std::string pv, nx;
-    if (!asSurface(prevLetters, true, pv) || !asSurface(nextLetters, true, nx)) return 0;
-    auto get = [&](const std::string& a) {
-        std::string key = a + "\t" + nx;
-        if (!_asBigrams) return asBuiltInPair(key);
-        auto it = _asBigrams->find(key); return it == _asBigrams->end() ? 0 : it->second; };
+    char bpv[200], bnx[200];
+    const char* pv = asSurface(prevLetters, true, bpv, sizeof(bpv));
+    const char* nx = asSurface(nextLetters, true, bnx, sizeof(bnx));
+    if (!pv || !nx) return 0;
+    auto get = [&](const char* a) {
+        if (!_asBigrams) return asBuiltInPair(a, nx);
+        auto it = _asBigrams->find(std::string(a) + "\t" + nx); return it == _asBigrams->end() ? 0 : it->second; };
     int cv = get(pv), ce = get(prevLetters);
     if (cv + ce < _asBigramMin) return 0;
     double v = 10 * log10((cv + 0.5) / (ce + 0.5));
@@ -1773,12 +1776,13 @@ static int asNextPairVote(const char* prevLetters, const char* nextLetters) {
  *  times as often as the English one ("his his" 10); false without data. */
 static bool asRepeatIsVietnamese(const char* letters) {
     if (_asBigramWeight <= 0) return false;
-    std::string vn, en = letters;
-    if (!asSurface(letters, true, vn)) return false;
-    auto get = [&](const std::string& key) {
-        if (!_asBigrams) return asBuiltInPair(key);
-        auto it = _asBigrams->find(key); return it == _asBigrams->end() ? 0 : it->second; };
-    int cv = get(vn + "\t" + vn), ce = get(en + "\t" + en);
+    char bvn[200];
+    const char* vn = asSurface(letters, true, bvn, sizeof(bvn));
+    if (!vn) return false;
+    auto get = [&](const char* a) {
+        if (!_asBigrams) return asBuiltInPair(a, a);
+        auto it = _asBigrams->find(std::string(a) + "\t" + a); return it == _asBigrams->end() ? 0 : it->second; };
+    int cv = get(vn), ce = get(letters);
     return cv + ce >= _asBigramMin && cv >= AS_REPEAT * ce;
 }
 

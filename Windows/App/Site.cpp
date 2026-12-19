@@ -54,9 +54,31 @@ static std::wstring frontExe(HWND w) {
     return name;
 }
 
+/// The ValuePattern value of an element; false when it has none or it cannot be read (the element is gone).
+static bool readValue(IUIAutomationElement* el, std::wstring& out) {
+    IUIAutomationValuePattern* vp = nullptr; bool ok = false;
+    if (SUCCEEDED(el->GetCurrentPatternAs(UIA_ValuePatternId, IID_IUIAutomationValuePattern, (void**)&vp)) && vp) {
+        BSTR b = nullptr; if (SUCCEEDED(vp->get_CurrentValue(&b)) && b) { out.assign(b, SysStringLen(b)); SysFreeString(b); ok = true; }
+        vp->Release();
+    }
+    return ok;
+}
+
+// The address bar found last time and the window it is in (worker thread only): read straight away on the next tick
+// instead of walking every Edit of the whole browser window (FindAll) each second.
+static IUIAutomationElement* _bar = nullptr;
+static HWND _barWindow = nullptr;
+static void dropBar() { if (_bar) { _bar->Release(); _bar = nullptr; } _barWindow = nullptr; }
+
 /// Reads the address bar of the foreground browser; empty when no URL. The caller checks that it is a browser.
 static std::wstring currentHost(IUIAutomation* uia, HWND w) {
-    IUIAutomationElement* root = nullptr; if (FAILED(uia->ElementFromHandle(w, &root)) || !root) return L"";
+    if (_barWindow != w) dropBar();
+    if (_bar) {   // the cached bar: its value, when that gives a host; otherwise the full search below decides, as before
+        std::wstring v;
+        if (!readValue(_bar, v)) dropBar();
+        else if (looksLikeUrl(v)) { std::wstring h = hostOf(v); if (!h.empty()) return h; }
+    }
+    IUIAutomationElement* root = nullptr; if (FAILED(uia->ElementFromHandle(w, &root)) || !root) { dropBar(); return L""; }
     std::wstring host;
     VARIANT vt; vt.vt = VT_I4; vt.lVal = UIA_EditControlTypeId;
     IUIAutomationCondition* cond = nullptr;
@@ -64,14 +86,16 @@ static std::wstring currentHost(IUIAutomation* uia, HWND w) {
         IUIAutomationElementArray* arr = nullptr;
         if (SUCCEEDED(root->FindAll(TreeScope_Descendants, cond, &arr)) && arr) {
             int n = 0; arr->get_Length(&n);
+            bool firstValue = true;   // only the first Edit with a value is cached: that is the address bar (the toolbar comes before the page)
             for (int i = 0; i < n && n < 200 && host.empty(); i++) {
                 IUIAutomationElement* el = nullptr; if (FAILED(arr->GetElement(i, &el)) || !el) continue;
-                IUIAutomationValuePattern* vp = nullptr;
-                if (SUCCEEDED(el->GetCurrentPatternAs(UIA_ValuePatternId, IID_IUIAutomationValuePattern, (void**)&vp)) && vp) {
-                    BSTR b = nullptr; if (SUCCEEDED(vp->get_CurrentValue(&b)) && b) { std::wstring v(b, SysStringLen(b)); SysFreeString(b); if (looksLikeUrl(v)) host = hostOf(v); }
-                    vp->Release();
+                std::wstring v;
+                if (readValue(el, v)) {
+                    if (looksLikeUrl(v)) host = hostOf(v);
+                    if (!host.empty() && firstValue) { dropBar(); _bar = el; _barWindow = w; el = nullptr; }   // the cache keeps the reference
+                    firstValue = false;
                 }
-                el->Release();
+                if (el) el->Release();
             }
             arr->Release();
         }
@@ -102,16 +126,17 @@ static IUIAutomation* createUia() {
     return SUCCEEDED(CoCreateInstance(CLSID_CUIAutomation, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&uia))) ? uia : nullptr;
 }
 
-/// Waits up to ms for the event (null: only the timeout), pumping the messages COM in an STA needs.
+/// Waits up to ms (INFINITE: no timeout) for the event (null: only the timeout), pumping the messages COM in an STA needs.
 /// Returns true when the event fired.
 static bool waitPumping(HANDLE ev, DWORD ms) {
+    bool forever = ms == INFINITE && ev;
     ULONGLONG end = GetTickCount64() + ms;
     for (;;) {
-        ULONGLONG now = GetTickCount64(); DWORD left = end > now ? (DWORD)(end - now) : 0;
+        ULONGLONG now = GetTickCount64(); DWORD left = forever ? INFINITE : (end > now ? (DWORD)(end - now) : 0);
         DWORD r = MsgWaitForMultipleObjects(ev ? 1 : 0, ev ? &ev : nullptr, FALSE, left, QS_ALLINPUT);
         MSG msg; while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) DispatchMessageW(&msg);
         if (ev && r == WAIT_OBJECT_0) return true;
-        if (r != (ev ? WAIT_OBJECT_0 + 1 : WAIT_OBJECT_0) || GetTickCount64() >= end) return false;
+        if (r != (ev ? WAIT_OBJECT_0 + 1 : WAIT_OBJECT_0) || (!forever && GetTickCount64() >= end)) return false;
     }
 }
 
@@ -123,6 +148,36 @@ static bool waitPumping(HANDLE ev, DWORD ms) {
 enum { FOCUS_PLAIN = 0, FOCUS_PASSWORD = 1, FOCUS_UNKNOWN = 2, FOCUS_ASSUMED_PLAIN = 3, FOCUS_STATE = 3 };
 static std::atomic<unsigned long long> _focus{FOCUS_ASSUMED_PLAIN};
 static HANDLE _wake = nullptr;   // pollPassword(): check now instead of at the next second
+
+// Idle: no key, click, focus or foreground change for ACTIVE_MS. The worker then stops its 1 s poll (a cross-process UI
+// Automation call each second) and waits on _wake alone; the first key or click wakes it, and it checks right away.
+static const ULONGLONG ACTIVE_MS = 10000;
+static std::atomic<ULONGLONG> _lastActivity{0};   // GetTickCount64() of the latest input or focus event
+static std::atomic<bool> _idleWait{false};        // the worker is (about to be) in its untimed wait
+void noteInput() {
+    // every key-down and click on the hook thread: GetTickCount64 reads shared memory (no system call); SetEvent only
+    // for the first input after an idle period. Store, then load, against the worker's store, then load (both
+    // sequentially consistent): one of the two always sees the other, so the wake-up is never lost.
+    _lastActivity.store(GetTickCount64());
+    if (_idleWait.load() && _idleWait.exchange(false) && _wake) SetEvent(_wake);
+}
+static void markFocusUnknown() {
+    unsigned long long v = _focus.load();
+    while (!_focus.compare_exchange_weak(v, ((v & ~(unsigned long long)FOCUS_STATE) + 4) | FOCUS_UNKNOWN)) {}
+}
+/// The worker's wait between checks: the 1 s poll while the user is active, else until _wake (input, a focus change,
+/// a setting change). The flag is published before the last look at the clock, so input arriving meanwhile still wakes it.
+/// Entering idle marks the focus unknown so a field that became a password field without a focus event during idle is
+/// re-checked before the first key back is converted or logged.
+static void waitForWork() {
+    if (GetTickCount64() - _lastActivity.load() < ACTIVE_MS) { waitPumping(_wake, 1000); return; }
+    _idleWait.store(true);
+    if (GetTickCount64() - _lastActivity.load() >= ACTIVE_MS) {
+        markFocusUnknown();
+        waitPumping(_wake, INFINITE);
+    }
+    _idleWait.store(false);
+}
 struct FocusKey {
     HWND hwnd; LONG object, child;
     bool operator==(const FocusKey& o) const { return hwnd == o.hwnd && object == o.object && child == o.child; }
@@ -148,10 +203,11 @@ void pollPassword(HWND hwnd, LONG idObject, LONG idChild) {
     _lastFocus = key;
     { std::lock_guard<std::mutex> g(_focusMutex); _eventKey = key; }
     unsigned long long v = _focus.load();
+    _lastActivity.store(GetTickCount64());   // a focus change keeps the 1 s poll going like input does
     // the element already read by UI Automation and found plain (editors and web pages fire focus events while you type):
     // keep converting the keys and re-check quietly; a password answer still lands, as the generation is the same
     if (same && (v & FOCUS_STATE) == FOCUS_PLAIN && !isAmbiguous(key)) { if (_wake) SetEvent(_wake); return; }
-    while (!_focus.compare_exchange_weak(v, ((v & ~(unsigned long long)FOCUS_STATE) + 4) | FOCUS_UNKNOWN)) {}
+    markFocusUnknown();
     if (_wake) SetEvent(_wake);
 }
 /// Publishes a check's answer, unless the focus changed since the check started (then a newer check is on its way).
@@ -203,7 +259,7 @@ static DWORD WINAPI runWorker(LPVOID) {
     HWND lastForeground = nullptr; DWORD lastPid = 0; bool lastBrowser = false;
     ULONGLONG nextSiteCheck = 0;
     for (;;) {
-        waitPumping(_wake, 1000);
+        waitForWork();
         HWND fg = GetForegroundWindow();
         unsigned long long seen = _focus.load();
         if (ownWindowInFront(fg)) {
@@ -242,6 +298,7 @@ static DWORD WINAPI runWorker(LPVOID) {
         if (now >= nextSiteCheck) {
             nextSiteCheck = now + 1000;
             if (!_siteEnabled.load()) {
+                dropBar();   // per-site memory off: keep no element of the browser
                 if (!ownWindowInFront(fg)) {
                     bool hadHost = false;
                     { std::lock_guard<std::mutex> g(_hostMutex); hadHost = !_host.empty(); _host.clear(); _hostWindow = fg; }
@@ -251,6 +308,7 @@ static DWORD WINAPI runWorker(LPVOID) {
                 DWORD pid = 0; GetWindowThreadProcessId(fg, &pid);
                 if (fg != lastForeground || pid != lastPid) {
                     lastForeground = fg; lastPid = pid;
+                    dropBar();   // another window: its own address bar is searched for
                     lastBrowser = isBrowser(frontExe(fg));
                 }
                 std::wstring host;

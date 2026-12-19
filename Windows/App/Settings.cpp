@@ -100,7 +100,13 @@ static void colorText(HDC dc, const std::wstring& s, RECT r, float px, COLORREF 
     static ID2D1Factory* d2d = nullptr; static IDWriteFactory* dw = nullptr; static ID2D1DCRenderTarget* rt = nullptr;
     if (!d2d) D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, &d2d);
     if (!dw) DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED, __uuidof(IDWriteFactory), (IUnknown**)&dw);
-    if (!rt && d2d) { D2D1_RENDER_TARGET_PROPERTIES props = D2D1::RenderTargetProperties(D2D1_RENDER_TARGET_TYPE_DEFAULT, D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_IGNORE), 96, 96); d2d->CreateDCRenderTarget(&props, &rt); }
+    // software rendering (UiHardwareRender = 1: the GPU as before): a few lines of text don't need the GPU, and its
+    // driver DLLs stay out of the --ui process; if a software target can't be made, the default one
+    if (!rt && d2d) {
+        bool hw = prefs::getInt(L"UiHardwareRender", 0) != 0;
+        D2D1_RENDER_TARGET_PROPERTIES props = D2D1::RenderTargetProperties(hw ? D2D1_RENDER_TARGET_TYPE_DEFAULT : D2D1_RENDER_TARGET_TYPE_SOFTWARE, D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_IGNORE), 96, 96);
+        if (FAILED(d2d->CreateDCRenderTarget(&props, &rt)) || !rt) { rt = nullptr; props.type = D2D1_RENDER_TARGET_TYPE_DEFAULT; d2d->CreateDCRenderTarget(&props, &rt); }
+    }
     if (!rt || !dw) { DrawTextW(dc, s.c_str(), -1, &r, DT_WORDBREAK | DT_NOPREFIX); return; }
     IDWriteTextFormat* f = nullptr; dw->CreateTextFormat(L"Segoe UI", nullptr, DWRITE_FONT_WEIGHT_NORMAL, DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL, px, L"vi", &f);
     if (!f) return;
@@ -1170,9 +1176,10 @@ static void showLogRows(const std::vector<LogRow>& rows) {
     }
 }
 static void refreshLog() {
-    // the stats as of the flush: a key typed while the rows are read isn't in them, so it isn't counted either
-    Period p1 = sumStats(1), p7 = sumStats(7), pa = sumStats(0);
+    // the stats as of the flush: the tray keeps the day's counters in memory until it writes them with the pending lines
+    // (so flush first); a key typed while the rows are read is in neither, so it isn't counted either
     core::flushTypingLog();
+    Period p1 = sumStats(1), p7 = sumStats(7), pa = sumStats(0);
     auto autoN = [](const Period& p) { return p.get(L"auto_vi_word_to_en") + p.get(L"auto_en_word_to_vi") + p.get(L"auto_double_key"); };
     wchar_t s[200]; swprintf_s(s, L"Hôm nay: %d lần chuyển tay, %d lần tự chuyển", p1.get(L"manual"), autoN(p1)); SetWindowTextW(_logSummary, s);
     const wchar_t* rows[][2] = {{L"Từ đã gõ", L"words"}, {L"Chuyển tay", L"manual"}, {L"Tự chuyển", L"auto"}, {L"    Tiếng Việt → Anh (cả từ)", L"auto_vi_word_to_en"}, {L"    Anh → Tiếng Việt (cả từ)", L"auto_en_word_to_vi"},

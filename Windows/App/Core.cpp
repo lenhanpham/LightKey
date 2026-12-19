@@ -171,15 +171,24 @@ static std::string TLTime() {
     return b;
 }
 static std::string TLToday() { SYSTEMTIME st; GetLocalTime(&st); char b[16]; snprintf(b, sizeof b, "%04d-%02d-%02d", st.wYear, st.wMonth, st.wDay); return b; }
+// The day's counters are added up here on the hook thread (a registry read and write per word made the key that ended
+// it wait) and added to their registry DWORDs at each flush: every 10 s while the log is on, before the log window reads
+// them (it asks for a flush), when the log is turned off, and at quit. A dozen names a day, emptied at every flush.
+static std::map<std::wstring, int> _tlCounts;   // "TLStat_<day>_<name>" -> count not yet in the registry (under _tlMutex)
 static void TLCount(const char* name) {
     if (!vTypingLogEnabled) return;
     std::string day = TLToday();
     std::wstring key = L"TLStat_" + std::wstring(day.begin(), day.end()) + L"_" + std::wstring(name, name + strlen(name));
-    prefs::setInt(key.c_str(), prefs::getInt(key.c_str(), 0) + 1);
+    bool flush;
+    { std::lock_guard<std::mutex> g(_tlMutex); _tlCounts[key]++; flush = _tlCounts.size() > 64; }
+    if (flush) flushTypingLog();
 }
+bool typingLogEnabled() { return vTypingLogEnabled != 0; }
 void flushTypingLog() {
     if (_uiHelperMode) { if (HWND t = trayWindow()) SendMessageW(t, WM_LIGHTKEY_FLUSH_LOG, 0, 0); return; }
-    std::string chunk; { std::lock_guard<std::mutex> g(_tlMutex); chunk.swap(_tlPending); }
+    std::string chunk; std::map<std::wstring, int> counts;
+    { std::lock_guard<std::mutex> g(_tlMutex); chunk.swap(_tlPending); counts.swap(_tlCounts); }
+    for (const auto& kv : counts) prefs::setInt(kv.first.c_str(), prefs::getInt(kv.first.c_str(), 0) + kv.second);   // added to the stored value, as each word did
     if (chunk.empty()) return;
     std::wstring path = typingLogPath();
     WIN32_FILE_ATTRIBUTE_DATA fad;
@@ -193,7 +202,7 @@ void flushTypingLog() {
 }
 void clearTypingLog() {
     if (_uiHelperMode) { if (HWND t = trayWindow()) SendMessageW(t, WM_LIGHTKEY_CLEAR_LOG, 0, 0); return; }
-    { std::lock_guard<std::mutex> g(_tlMutex); _tlPending.clear(); }
+    { std::lock_guard<std::mutex> g(_tlMutex); _tlPending.clear(); _tlCounts.clear(); }   // counters not yet written go too (the window deletes the stored ones)
     std::wstring path = typingLogPath(); DeleteFileW(path.c_str()); DeleteFileW((path.substr(0, path.size() - 6) + L".1.jsonl").c_str());
 }
 static bool TLKeysAllowed() {
@@ -292,18 +301,26 @@ static std::string SmartSwitchContextKey() {
 }
 // Saved right after the current key is handled, not inside the keyboard hook: the whole per-app and per-site table is
 // written to the registry, and an auto switch mid-typing would otherwise pay for it on the key (Mac: c334724).
+// Lookup-only recency updates use a 60 s coalesced timer (and are also flushed on clean exit / WM_ENDSESSION).
 static UINT_PTR _saveTimer = 0;
+static UINT_PTR _recencySaveTimer = 0;
 static void saveSmartSwitchKeyDataNow() {
     if (_saveTimer) { KillTimer(nullptr, _saveTimer); _saveTimer = 0; }
+    if (_recencySaveTimer) { KillTimer(nullptr, _recencySaveTimer); _recencySaveTimer = 0; }
     std::vector<Byte> buf;
     getSmartSwitchKeySaveData(buf);
     prefs::setBinary(L"smartSwitchKey", buf.data(), (DWORD)buf.size());
 }
 static void saveSmartSwitchKeyData() {
     if (_saveTimer) return;
+    if (_recencySaveTimer) { KillTimer(nullptr, _recencySaveTimer); _recencySaveTimer = 0; }
     // a thread timer: its WM_TIMER is dispatched by the message loop once the hook has returned
     _saveTimer = SetTimer(nullptr, 0, 0, [](HWND, UINT, UINT_PTR, DWORD) { saveSmartSwitchKeyDataNow(); });
     if (!_saveTimer) saveSmartSwitchKeyDataNow();
+}
+static void scheduleRecencySave() {
+    if (_saveTimer || _recencySaveTimer) return;
+    _recencySaveTimer = SetTimer(nullptr, 0, 60000, [](HWND, UINT, UINT_PTR, DWORD) { saveSmartSwitchKeyDataNow(); });
 }
 static void VKLanguageChanged(bool rememberForContext) {
     // no language memory inside an excluded app (it would apply after un-excluding)
@@ -317,6 +334,7 @@ static void ApplySmartSwitch() {
         if (_languageTemp != -1) { vLanguage = _languageTemp & 0x01; VKLanguageChanged(false); TLContext(vLanguage); startNewSession(); }
         else saveSmartSwitchKeyData();
     }
+    if (isSmartSwitchKeyDirty()) scheduleRecencySave();
 }
 static bool AutoSwitchPaused();
 void onForegroundChanged() {
@@ -687,6 +705,7 @@ static LRESULT CALLBACK keyboardHook(int nCode, WPARAM wParam, LPARAM lParam) {
     KBDLLHOOKSTRUCT* k = (KBDLLHOOKSTRUCT*)lParam;
     if (k->dwExtraInfo == LIGHTKEY_EVENT_TAG) return CallNextHookEx(_kbHook, nCode, wParam, lParam);   // our own output
     bool down = wParam == WM_KEYDOWN || wParam == WM_SYSKEYDOWN;
+    if (down) site::noteInput();   // the password/site worker polls while the user types (an atomic store; wakes it after idle)
     // modifiers as Windows has them, not only from the events seen here: keys let go on the lock screen (Win+L) or
     // after Ctrl+Alt+Del never reach the hook, and a Win or Alt left set stops Telex until that key is tapped again
     _flag = (GetKeyState(VK_CAPITAL) & 1 ? F_CAPS : 0) | (GetAsyncKeyState(VK_SHIFT) < 0 ? F_SHIFT : 0) | (GetAsyncKeyState(VK_CONTROL) < 0 ? F_CONTROL : 0) |
@@ -788,6 +807,7 @@ static LRESULT CALLBACK keyboardHook(int nCode, WPARAM wParam, LPARAM lParam) {
 
 static LRESULT CALLBACK mouseHook(int nCode, WPARAM wParam, LPARAM lParam) {
     if (nCode == HC_ACTION && (wParam == WM_LBUTTONDOWN || wParam == WM_RBUTTONDOWN || wParam == WM_MBUTTONDOWN)) {
+        site::noteInput();   // a click can focus a field or switch the tab: the worker polls again
         if (vEmojiOpen && vEmojiWindow) {   // a click outside the picker closes it (the picker never takes the focus)
             RECT r; GetWindowRect(vEmojiWindow, &r); POINT p = ((MSLLHOOKSTRUCT*)lParam)->pt;
             if (!PtInRect(&r, p)) PostMessageW(vEmojiWindow, WM_APP + 11, 0, 0);
@@ -802,7 +822,7 @@ static LRESULT CALLBACK mouseHook(int nCode, WPARAM wParam, LPARAM lParam) {
     return CallNextHookEx(_mouseHook, nCode, wParam, lParam);
 }
 
-static VOID CALLBACK foregroundHook(HWINEVENTHOOK, DWORD, HWND, LONG, LONG, DWORD, DWORD) { _hotkeyVk = 0; _emojiVk = 0; updateOtherInputLanguage(); onForegroundChanged(); }
+static VOID CALLBACK foregroundHook(HWINEVENTHOOK, DWORD, HWND, LONG, LONG, DWORD, DWORD) { _hotkeyVk = 0; _emojiVk = 0; updateOtherInputLanguage(); onForegroundChanged(); site::noteInput(); }
 
 bool start() {
     if (_kbHook) return true;
@@ -820,9 +840,12 @@ bool start() {
     _focusHook = SetWinEventHook(EVENT_OBJECT_FOCUS, EVENT_OBJECT_FOCUS, nullptr, [](HWINEVENTHOOK, DWORD, HWND h, LONG obj, LONG child, DWORD, DWORD) { site::pollPassword(h, obj, child); }, 0, 0, WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
     return _kbHook != nullptr;
 }
-void stop() {
+void flushForExit() {
     flushTypingLog();
-    if (_saveTimer) saveSmartSwitchKeyDataNow();
+    if (_saveTimer || _recencySaveTimer || isSmartSwitchKeyDirty()) saveSmartSwitchKeyDataNow();
+}
+void stop() {
+    flushForExit();
     if (_kbHook) UnhookWindowsHookEx(_kbHook); if (_mouseHook) UnhookWindowsHookEx(_mouseHook); if (_fgHook) UnhookWinEvent(_fgHook); if (_focusHook) UnhookWinEvent(_focusHook);
     _kbHook = nullptr; _mouseHook = nullptr; _fgHook = nullptr;
 }

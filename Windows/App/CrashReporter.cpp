@@ -328,10 +328,61 @@ static DWORD WINAPI launchThread(LPVOID p) {
     delete report; return 0;
 }
 
+/// Extracts and validates the report filename passed after "--crash-send " (basename only, inside _dir).
+static std::wstring reportFromCmdLine(const wchar_t* cmdLine) {
+    if (!cmdLine) return L"";
+    const wchar_t* p = wcsstr(cmdLine, L"--crash-send");
+    if (!p) return L"";
+    p += 12;
+    while (*p == L' ' || *p == L'\t') p++;
+    if (!*p) return L"";
+    std::wstring name;
+    if (*p == L'"') {
+        p++;
+        const wchar_t* e = wcschr(p, L'"');
+        if (!e) return L"";
+        name.assign(p, e - p);
+    } else {
+        const wchar_t* e = p;
+        while (*e && *e != L' ' && *e != L'\t') e++;
+        name.assign(p, e - p);
+    }
+    if (name.size() < 14 || name.rfind(L"LightKey-", 0) != 0 || name.compare(name.size() - 4, 4, L".txt") != 0) return L"";
+    if (name.find_first_of(L"\\/:") != std::wstring::npos || name.find(L"..") != std::wstring::npos) return L"";
+    std::wstring full = std::wstring(_dir) + L"\\" + name;
+    DWORD attr = GetFileAttributesW(full.c_str());
+    return (attr != INVALID_FILE_ATTRIBUTES && !(attr & FILE_ATTRIBUTE_DIRECTORY)) ? full : L"";
+}
+
+/// The --crash-send child: asks (or sends at once when the user chose "always") for the exact report the tray already
+/// claimed and passed on cmdLine, then exits. Keeps TaskDialog (comctl32 v6) and WinHTTP/TLS out of LightKeyTray.
+int runOutOfProcess(const wchar_t* cmdLine) {
+    std::wstring report = reportFromCmdLine(cmdLine);
+    if (report.empty()) return 0;
+    launchThread(new std::wstring(report));   // on this process's main thread: nothing else runs here
+    return 0;
+}
+
 void checkAtLaunch() {
     std::wstring newest = newestPending();
-    if (newest.empty()) return;
+    if (newest.empty()) return;   // the usual case: no child process at all
+    // claim the report in the tray (protected by the single-instance mutex) before launching the child, so neither a
+    // newer crash nor an overlapping tray restart can hijack or duplicate this report
     prefs::setString(SEEN_KEY, std::to_wstring(nowUnix()));   // handled, whatever the answer; older ones go with it
+    size_t sl = newest.find_last_of(L"\\/");
+    std::wstring name = sl == std::wstring::npos ? newest : newest.substr(sl + 1);
+    wchar_t exe[MAX_PATH] = {0};
+    if (GetModuleFileNameW(nullptr, exe, MAX_PATH)) {
+        std::wstring cmd = L"\"" + std::wstring(exe) + L"\" --crash-send \"" + name + L"\"";
+        STARTUPINFOW si = {sizeof(si)};
+        PROCESS_INFORMATION pi = {};
+        if (CreateProcessW(exe, &cmd[0], nullptr, nullptr, FALSE, 0, nullptr, nullptr, &si, &pi)) {
+            AllowSetForegroundWindow(pi.dwProcessId);   // its question may come to the front
+            CloseHandle(pi.hThread); CloseHandle(pi.hProcess);
+            return;
+        }
+    }
+    // no child: ask from here as before (marker already set above)
     HANDLE t = CreateThread(nullptr, 0, launchThread, new std::wstring(newest), 0, nullptr);   // never on the typing thread
     if (t) CloseHandle(t);
 }
