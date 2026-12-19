@@ -46,6 +46,14 @@ static const COLORREF BRAND = RGB(79, 70, 229);   // design/BRAND.md #4F46E5
 static const int W = 460, MARGIN = 20, ROW = 34, GAP = 12, RADIUS = 10;   // fits a 1366x768 screen with every row shown
 static ULONG_PTR gdipToken = 0;
 static HINSTANCE _inst;
+// The app icon at exactly px x px: picks the matching frame of LightKey.ico, or scales a larger one down
+// with a high-quality filter (LoadImageW's own resampling is point-sampled and leaves jagged edges).
+static HICON loadAppIcon(HINSTANCE inst, int px) {
+    HICON h = nullptr;
+    if (FAILED(LoadIconWithScaleDown(inst, MAKEINTRESOURCEW(IDI_APP), px, px, &h)) || !h)
+        h = (HICON)LoadImageW(inst, MAKEINTRESOURCEW(IDI_APP), IMAGE_ICON, px, px, LR_DEFAULTCOLOR);
+    return h;
+}
 static void initLook() {
     if (fBody) return;
     GdiplusStartupInput in; GdiplusStartup(&gdipToken, &in, nullptr);
@@ -481,7 +489,7 @@ static void paintMain(HWND h) {
     SelectObject(dc, fBodyBold); for (auto& t : _titles) { RECT r = {MARGIN + 16, t.first + 4 + dy, W, t.first + 26 + dy}; DrawTextW(dc, t.second.c_str(), -1, &r, DT_LEFT | DT_SINGLELINE); }
     for (auto& a : _exclIcons) if (a.icon) DrawIconEx(dc, MARGIN + 16, a.y + dy, a.icon, 18, 18, 0, nullptr, DI_NORMAL);
     // header: icon, wordmark
-    HICON icon = (HICON)LoadImageW(GetModuleHandleW(nullptr), MAKEINTRESOURCEW(IDI_APP), IMAGE_ICON, 44, 44, LR_DEFAULTCOLOR);
+    HICON icon = loadAppIcon(GetModuleHandleW(nullptr), 44);
     if (icon) { DrawIconEx(dc, MARGIN, 14 + dy, icon, 44, 44, 0, nullptr, DI_NORMAL); DestroyIcon(icon); }
     drawWordmark(dc, fWordmark, MARGIN + 56, 9 + dy);
     EndPaint(h, &ps);
@@ -856,7 +864,7 @@ static void paintOnboarding(HWND h) {
     Graphics g(mem); g.SetSmoothingMode(SmoothingModeAntiAlias);
     SetBkMode(mem, TRANSPARENT);
     // header: icon, wordmark, tagline, step dots
-    HICON icon = (HICON)LoadImageW(GetModuleHandleW(nullptr), MAKEINTRESOURCEW(IDI_APP), IMAGE_ICON, 48, 48, LR_DEFAULTCOLOR);
+    HICON icon = loadAppIcon(GetModuleHandleW(nullptr), 48);
     if (icon) { DrawIconEx(mem, OP, OP, icon, 48, 48, 0, nullptr, DI_NORMAL); DestroyIcon(icon); }
     drawWordmark(mem, fWordmark, OP + 62, OP - 3);
     SelectObject(mem, fBody); SetTextColor(mem, SECONDARY); RECT tr = {OP + 62, OP + 27, OW - OP - 60, OP + 49}; DrawTextW(mem, L"Gõ tiếng Việt, tự chuyển Anh/Việt cho bạn.", -1, &tr, DT_LEFT | DT_SINGLELINE | DT_NOPREFIX);
@@ -1065,7 +1073,7 @@ static LRESULT CALLBACK aboutProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
         PAINTSTRUCT ps; HDC dc = BeginPaint(h, &ps); RECT rc; GetClientRect(h, &rc);
         HDC mem = CreateCompatibleDC(dc); HBITMAP bmp = CreateCompatibleBitmap(dc, rc.right, rc.bottom); HGDIOBJ old = SelectObject(mem, bmp);
         HBRUSH bg = CreateSolidBrush(GROUP); FillRect(mem, &rc, bg); DeleteObject(bg);
-        HICON icon = (HICON)LoadImageW(GetModuleHandleW(nullptr), MAKEINTRESOURCEW(IDI_APP), IMAGE_ICON, 96, 96, LR_DEFAULTCOLOR);
+        HICON icon = loadAppIcon(GetModuleHandleW(nullptr), 96);
         if (icon) { DrawIconEx(mem, (rc.right - 96) / 2, 24, icon, 96, 96, 0, nullptr, DI_NORMAL); DestroyIcon(icon); }
         SetBkMode(mem, TRANSPARENT); SelectObject(mem, fWordmark); SetTextColor(mem, TEXT); RECT r = {0, 130, rc.right, 160}; DrawTextW(mem, L"LightKey", -1, &r, DT_CENTER | DT_SINGLELINE);
         SelectObject(mem, fSmall); SetTextColor(mem, SECONDARY); RECT r2 = {0, 162, rc.right, 182}; DrawTextW(mem, L"Phiên bản " LIGHTKEY_VERSION_W, -1, &r2, DT_CENTER | DT_SINGLELINE);
