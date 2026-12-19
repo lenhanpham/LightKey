@@ -4,6 +4,8 @@
 #include <string>
 #include <vector>
 #include <ctime>
+#include <cmath>
+#include <algorithm>
 #include <windowsx.h>
 #include "Core.h"
 #include "Prefs.h"
@@ -143,54 +145,72 @@ static int runUiHelper(HINSTANCE inst, int mode) {
 static HWND _hwnd; static NOTIFYICONDATAW _nid = {};
 static HICON _iconV, _iconE;
 
-/// Tray glyph: rounded-square outline with a solid V or E inside.
-/// Drawn at 4x and box-filtered down to the real small-icon size for clean edges.
+/// Tray glyph: outlined block E or V (no border), like E.jpeg / V.jpeg.
+/// Both letters share one cap height, top line and stroke so switching E <-> V looks like one font;
+/// each keeps its natural width (E 13:17, V 1.027:1).
+struct PtF { float x, y; };
+using Contour = std::vector<PtF>;
+struct GlyphMetrics { int H, top; float stroke; };
+static GlyphMetrics glyphMetrics(int S) {
+    int H = (int)(S / 1.0272f);   // the wider letter (V, 1.027:1) must fit the icon width
+    return { H, (S - H) / 2, (std::max)(1.f, roundf(0.062f * H)) };
+}
+// even-odd point-in-polygon over all contours
+static bool insideEvenOdd(float px, float py, const std::vector<Contour>& cs) {
+    bool in = false;
+    for (const Contour& c : cs)
+        for (size_t i = 0, n = c.size(); i < n; i++) {
+            const PtF& a = c[i]; const PtF& b = c[(i + 1) % n];
+            if ((a.y > py) != (b.y > py) && px < a.x + (py - a.y) * (b.x - a.x) / (b.y - a.y)) in = !in;
+        }
+    return in;
+}
+// inward miter offset of a clockwise (y-down) polygon by d pixels
+static Contour insetContour(const Contour& p, float d) {
+    Contour r; size_t n = p.size(); r.reserve(n);
+    auto nrm = [](PtF a, PtF b) { float dx = b.x - a.x, dy = b.y - a.y, L = sqrtf(dx * dx + dy * dy); return PtF{-dy / L, dx / L}; };
+    for (size_t k = 0; k < n; k++) {
+        PtF p0 = p[(k + n - 1) % n], p1 = p[k], p2 = p[(k + 1) % n];
+        PtF n1 = nrm(p0, p1), n2 = nrm(p1, p2);
+        float m = d / (1.f + n1.x * n2.x + n1.y * n2.y);
+        r.push_back({p1.x + (n1.x + n2.x) * m, p1.y + (n1.y + n2.y) * m});
+    }
+    return r;
+}
+static std::vector<Contour> glyphE(int S) {
+    GlyphMetrics g = glyphMetrics(S);
+    float u = g.H / 17.f; int w = (int)lroundf(13 * u), ox = (S - w) / 2;   // 13 x 17 stroke-unit grid, centred
+    auto X = [&](int k) { return (float)(ox + (k == 13 ? w : (int)lroundf(k * u))); };
+    auto Y = [&](int k) { return (float)(g.top + (k == 17 ? g.H : (int)lroundf(k * u))); };
+    Contour o = {{X(0), Y(0)}, {X(13), Y(0)}, {X(13), Y(4)}, {X(5), Y(4)}, {X(5), Y(6)}, {X(11), Y(6)},
+                 {X(11), Y(10)}, {X(5), Y(10)}, {X(5), Y(13)}, {X(13), Y(13)}, {X(13), Y(17)}, {X(0), Y(17)}};
+    return {o, insetContour(o, g.stroke)};   // all edges horizontal/vertical: the inset stays pixel-aligned
+}
+static std::vector<Contour> glyphV(int S) {
+    GlyphMetrics g = glyphMetrics(S);
+    static const PtF k[] = {{-0.5136f, 0}, {-0.1766f, 0}, {0, 0.5467f}, {0.1766f, 0}, {0.5136f, 0}, {0.1528f, 1}, {-0.1528f, 1}};
+    Contour o;
+    for (PtF p : k) o.push_back({S / 2.f + p.x * g.H, g.top + p.y * g.H});
+    return {o, insetContour(o, g.stroke)};
+}
+/// Even-odd fill of outer+inner contours, 8x8 supersampled coverage -> premultiplied ARGB.
 static HICON makeIcon(wchar_t letter, bool dark, UINT dpi = 96) {
     int S = GetSystemMetricsForDpi(SM_CXSMICON, dpi);
     if (S < 16) S = 16;
-    const int K = 4, H = S * K;
-
-    HDC dc = CreateCompatibleDC(nullptr);
-    if (!dc) return nullptr;
-    BITMAPINFO bi = {}; bi.bmiHeader.biSize = sizeof(bi.bmiHeader);
-    bi.bmiHeader.biWidth = H; bi.bmiHeader.biHeight = -H;
-    bi.bmiHeader.biPlanes = 1; bi.bmiHeader.biBitCount = 32;
-    void* bits = nullptr;
-    HBITMAP big = CreateDIBSection(dc, &bi, DIB_RGB_COLORS, &bits, nullptr, 0);
-    if (!big || !bits) { if (big) DeleteObject(big); DeleteDC(dc); return nullptr; }
-    HGDIOBJ oldBmp = SelectObject(dc, big);
-    memset(bits, 0, (size_t)H * H * 4);
-
-    // outline: ~1 px at 16 px, scales up with DPI
-    int line = K * (S / 16 > 0 ? S / 16 : 1);
-    int inset = line / 2 + K / 2;
-    HPEN p = CreatePen(PS_INSIDEFRAME, line, RGB(255, 255, 255));
-    HGDIOBJ oldPen = SelectObject(dc, p);
-    HGDIOBJ oldBrush = SelectObject(dc, GetStockObject(NULL_BRUSH));
-    int corner = H * 3 / 10;
-    RoundRect(dc, inset, inset, H - inset, H - inset, corner, corner);
-
-    // letter
-    HFONT f = CreateFontW(-(H * 56 / 100), 0, 0, 0, FW_SEMIBOLD, 0, 0, 0, DEFAULT_CHARSET,
-                          0, 0, ANTIALIASED_QUALITY, 0, L"Segoe UI");
-    HGDIOBJ oldFont = SelectObject(dc, f);
-    SetBkMode(dc, TRANSPARENT); SetTextColor(dc, RGB(255, 255, 255));
-    RECT r = {0, -K / 2, H, H - K / 2};
-    DrawTextW(dc, &letter, 1, &r, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
-    GdiFlush();
-
-    // box-filter H x H coverage down to S x S, write premultiplied ARGB
-    BITMAPINFO bo = bi; bo.bmiHeader.biWidth = S; bo.bmiHeader.biHeight = -S;
+    std::vector<Contour> g = (letter == L'E') ? glyphE(S) : glyphV(S);
+    BITMAPINFO bo = {}; bo.bmiHeader.biSize = sizeof(bo.bmiHeader);
+    bo.bmiHeader.biWidth = S; bo.bmiHeader.biHeight = -S;
+    bo.bmiHeader.biPlanes = 1; bo.bmiHeader.biBitCount = 32;
     void* outBits = nullptr;
     HBITMAP color = CreateDIBSection(nullptr, &bo, DIB_RGB_COLORS, &outBits, nullptr, 0);
     HICON h = nullptr;
     if (color && outBits) {
-        const DWORD* src = (const DWORD*)bits; DWORD* dst = (DWORD*)outBits;
+        const int N = 8; DWORD* dst = (DWORD*)outBits;
         for (int y = 0; y < S; y++) for (int x = 0; x < S; x++) {
-            int sum = 0;
-            for (int j = 0; j < K; j++) for (int i = 0; i < K; i++)
-                sum += (src[(y * K + j) * H + (x * K + i)] >> 16) & 0xFF;
-            DWORD a = (DWORD)(sum / (K * K));
+            int hits = 0;
+            for (int j = 0; j < N; j++) for (int i = 0; i < N; i++)
+                hits += insideEvenOdd(x + (i + 0.5f) / N, y + (j + 0.5f) / N, g);
+            DWORD a = (DWORD)((hits * 255 + N * N / 2) / (N * N));
             DWORD c = dark ? a : 0;
             dst[y * S + x] = (a << 24) | (c << 16) | (c << 8) | c;
         }
@@ -202,10 +222,6 @@ static HICON makeIcon(wchar_t letter, bool dark, UINT dpi = 96) {
         if (mask) DeleteObject(mask);
     }
     if (color) DeleteObject(color);
-
-    SelectObject(dc, oldFont); SelectObject(dc, oldBrush);
-    SelectObject(dc, oldPen);  SelectObject(dc, oldBmp);
-    DeleteObject(f); DeleteObject(p); DeleteObject(big); DeleteDC(dc);
     return h;
 }
 static bool darkTaskbar() {
