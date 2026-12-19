@@ -346,8 +346,8 @@ void onForegroundChanged() {
     TLEndWord("app"); _tlApp = _frontApp;
     // is it excluded now, and which auto switch setting applies (it can differ per app)
     UpdateFrontExcluded();
-    // an excluded app came to the front with the picker open: the picker closes, so its keys go to the app
-    if (_frontExcluded && vEmojiOpen && vEmojiWindow) { vEmojiOpen = false; PostMessageW(vEmojiWindow, WM_APP + 11, 0, 0); }
+    // another window came to the front while the picker was open: close it so emojis never go into the wrong app
+    if (vEmojiOpen && vEmojiWindow) { vEmojiOpen = false; PostMessageW(vEmojiWindow, WM_APP + 11, 0, 0); }
     if (!AutoSwitchPaused()) vAutoSwitchByTyping = AutoSwitchForApp(_frontApp);
     if (vUseSmartSwitchKey && !_frontExcluded) ApplySmartSwitch();   // no language memory inside an excluded app
     startNewSession();
@@ -810,7 +810,7 @@ static LRESULT CALLBACK mouseHook(int nCode, WPARAM wParam, LPARAM lParam) {
         site::noteInput();   // a click can focus a field or switch the tab: the worker polls again
         if (vEmojiOpen && vEmojiWindow) {   // a click outside the picker closes it (the picker never takes the focus)
             RECT r; GetWindowRect(vEmojiWindow, &r); POINT p = ((MSLLHOOKSTRUCT*)lParam)->pt;
-            if (!PtInRect(&r, p)) PostMessageW(vEmojiWindow, WM_APP + 11, 0, 0);
+            if (!PtInRect(&r, p)) { vEmojiOpen = false; PostMessageW(vEmojiWindow, WM_APP + 11, 0, 0); }
         }
         cancelModifierHotkey();   // Ctrl+Shift-click: the modifiers were for the click, so releasing them isn't the Ctrl+Shift hotkey
         _hotkeyVk = 0; _emojiVk = 0;   // a missed key-up (focus change, lock screen) must not swallow the next Alt+Z

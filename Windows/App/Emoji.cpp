@@ -362,7 +362,7 @@ struct Row { bool header; std::wstring title; int start, count; float y, h; };
 static std::wstring _raw; static bool _allSelected = false; static bool _vietnamese = true;
 static std::vector<int> _results, _visible, _recents;   // indices into _all
 static std::vector<Row> _rows; static float _contentH = 0, _scrollY = 0;
-static int _selected = 0; static int _tone = 0; static POINT _lastMouse = {-1, -1};
+static int _selected = 0; static int _flashIndex = -1; static int _tone = 0; static POINT _lastMouse = {-1, -1};
 static bool _searching() { return !trim(_raw).empty(); }
 static std::wstring _display() { return _vietnamese ? telexConvert(_raw) : _raw; }
 static const Emoji* _current() { return _selected >= 0 && _selected < (int)_visible.size() ? &_all[_visible[_selected]] : nullptr; }
@@ -393,7 +393,7 @@ static void scrollToSelected() {   // the least scrolling that shows the row; ba
     if (top < _scrollY) _scrollY = top; else if (bottom > _scrollY + vh) _scrollY = bottom - vh;
     clampScroll();
 }
-static void doSearch() { _results = _searching() ? search(_raw, 400) : std::vector<int>(); _selected = 0; _scrollY = 0; relayout(); }
+static void doSearch() { _results = _searching() ? search(_raw, 400) : std::vector<int>(); _selected = 0; _scrollY = 0; _flashIndex = -1; relayout(); }
 static void setRaw(const std::wstring& s) { _raw = s; _allSelected = false; doSearch(); }
 static void typeText(const std::wstring& s) { setRaw(_allSelected ? s : _raw + s); }
 static void deleteBack() { if (!_raw.empty()) { _raw.pop_back(); if (!_raw.empty() && _raw.back() >= 0xD800 && _raw.back() <= 0xDBFF) _raw.pop_back(); _allSelected = false; doSearch(); } }
@@ -416,15 +416,17 @@ static void resetModel(bool vietnamese) {
 
 // ---- the popup --------------------------------------------------------------------------------------
 static HINSTANCE _inst; static HWND _win; static bool _open = false; static bool _caret = true;
+static bool _closeHover = false; static bool _trackingLeave = false;
 static ID2D1Factory* _d2d; static IDWriteFactory* _dw; static ID2D1HwndRenderTarget* _rt;
 static IDWriteTextFormat *_fSearch, *_fHeader, *_fFooter, *_fEmoji, *_fEmojiFooter, *_fTone, *_fWordmark, *_fBadge, *_fEmpty;
-static ID2D1SolidColorBrush *_bText, *_bSecondary, *_bTertiary, *_bBrand, *_bBrandSoft, *_bSep, *_bBadge, *_bSelect;
+static ID2D1SolidColorBrush *_bText, *_bSecondary, *_bTertiary, *_bBrand, *_bBrandSoft, *_bSep, *_bBadge, *_bSelect, *_bFlash;
 static float _dpi = 96;
 static ID2D1Bitmap* _iconBmp = nullptr;   // the footer's app icon, made once per render target (dropGraphics releases it)
 static int _iconBmpPx = 0;                // ... at this pixel size (16 DIP at the DPI it was made for)
 static const D2D1_COLOR_F BRAND = D2D1::ColorF(0x4F46E5);
 static const UINT TIMER_CARET = 1;
 static const UINT TIMER_UNLOAD = 2;
+static const UINT TIMER_FLASH = 3;
 
 static IDWriteTextFormat* fmt(const wchar_t* face, float size, DWRITE_FONT_WEIGHT w = DWRITE_FONT_WEIGHT_NORMAL, bool center = false) {
     IDWriteTextFormat* f = nullptr; _dw->CreateTextFormat(face, nullptr, w, DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL, size, L"", &f);
@@ -455,12 +457,13 @@ static void ensureGraphics() {
             _rt->CreateSolidColorBrush(D2D1::ColorF(0xA0A0A5), &_bTertiary); _rt->CreateSolidColorBrush(BRAND, &_bBrand);
             _rt->CreateSolidColorBrush(D2D1::ColorF(0x4F46E5, 0.3f), &_bBrandSoft); _rt->CreateSolidColorBrush(D2D1::ColorF(0x000000, 0.1f), &_bSep);
             _rt->CreateSolidColorBrush(D2D1::ColorF(0x000000, 0.07f), &_bBadge); _rt->CreateSolidColorBrush(D2D1::ColorF(0x4F46E5, 0.22f), &_bSelect);
+            _rt->CreateSolidColorBrush(D2D1::ColorF(0x4F46E5, 0.40f), &_bFlash);
         }
     }
 }
 static void dropGraphics() {
     if (_iconBmp) { _iconBmp->Release(); _iconBmp = nullptr; } _iconBmpPx = 0;   // belongs to the render target
-    for (auto** b : {&_bText, &_bSecondary, &_bTertiary, &_bBrand, &_bBrandSoft, &_bSep, &_bBadge, &_bSelect}) if (*b) { (*b)->Release(); *b = nullptr; }
+    for (auto** b : {&_bText, &_bSecondary, &_bTertiary, &_bBrand, &_bBrandSoft, &_bSep, &_bBadge, &_bSelect, &_bFlash}) if (*b) { (*b)->Release(); *b = nullptr; }
     if (_rt) { _rt->Release(); _rt = nullptr; }
 }
 /// Releases everything the popup made with Direct2D/DirectWrite (the picker is turned off: nothing stays allocated).
@@ -478,24 +481,33 @@ static float textWidth(const std::wstring& s, IDWriteTextFormat* f) {
 static void text(const std::wstring& s, IDWriteTextFormat* f, D2D1_RECT_F r, ID2D1Brush* b) { if (!s.empty()) _rt->DrawTextW(s.c_str(), (UINT32)s.size(), f, r, b, (D2D1_DRAW_TEXT_OPTIONS)(D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT | D2D1_DRAW_TEXT_OPTIONS_CLIP)); }
 static float gridTop() { return SEARCH_H + 1 + GRID_PAD; }
 static D2D1_RECT_F cellRect(const Row& r, int c) { float x = GRID_X + c * CELL, y = gridTop() + r.y - _scrollY; return D2D1::RectF(x, y, x + CELL, y + CELL); }
+static D2D1_RECT_F closeRect() { return D2D1::RectF(WIDTH - 10 - 24, 14, WIDTH - 10, 14 + 24); }
 static D2D1_RECT_F toneRect() { return D2D1::RectF(WIDTH - 14 - 28, HEIGHT - FOOTER_H + 8, WIDTH - 14, HEIGHT - 8); }
+static bool inRect(float x, float y, const D2D1_RECT_F& r) { return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom; }
 
 static void paint() {
     ensureGraphics(); if (!_rt) return;
     _rt->BeginDraw();
     _rt->Clear(D2D1::ColorF(0xF7F7F8));
-    // search field: magnifier, the query (Telex-read in Vietnamese mode), caret, placeholder, VI/EN badge
+    // search field: magnifier, the query (Telex-read in Vietnamese mode), caret, placeholder, VI/EN badge, close button
     float sx = 14, sy = 14, sh = 24;
     _rt->DrawEllipse(D2D1::Ellipse(D2D1::Point2F(sx + 7, sy + 10), 5.5f, 5.5f), _bSecondary, 1.6f);
     _rt->DrawLine(D2D1::Point2F(sx + 11, sy + 14), D2D1::Point2F(sx + 16, sy + 19), _bSecondary, 1.8f);
     float tx = sx + 26; std::wstring disp = _display(); float tw = textWidth(disp, _fSearch);
-    float badgeW = 26; D2D1_RECT_F badge = D2D1::RectF(WIDTH - 14 - badgeW, sy + 4, WIDTH - 14, sy + sh - 4);
-    if (_allSelected && !disp.empty()) _rt->FillRoundedRectangle(D2D1::RoundedRect(D2D1::RectF(tx - 1, sy + 1, tx + tw + 1, sy + sh - 1), 3, 3), _bBrandSoft);
-    text(disp, _fSearch, D2D1::RectF(tx, sy, badge.left - 8, sy + sh), _bText);
+    D2D1_RECT_F xBtn = closeRect();
+    float badgeW = 26; D2D1_RECT_F badge = D2D1::RectF(xBtn.left - 6 - badgeW, sy + 4, xBtn.left - 6, sy + sh - 4);
+    float textRight = badge.left - 8;
+    if (_allSelected && !disp.empty()) _rt->FillRoundedRectangle(D2D1::RoundedRect(D2D1::RectF(tx - 1, sy + 1, std::min(tx + tw + 1, textRight), sy + sh - 1), 3, 3), _bBrandSoft);
+    text(disp, _fSearch, D2D1::RectF(tx, sy, textRight, sy + sh), _bText);
     if (_caret && !_allSelected) _rt->FillRectangle(D2D1::RectF(tx + tw + 1, sy + 3, tx + tw + 3, sy + sh - 3), _bBrand);
-    if (_raw.empty()) text(_vietnamese ? L"Tìm emoji: ngựa, horse…" : L"Search emoji: horse, ngựa…", _fSearch, D2D1::RectF(tx + 4, sy, badge.left - 8, sy + sh), _bTertiary);
+    if (_raw.empty()) text(_vietnamese ? L"Tìm emoji: ngựa, horse…" : L"Search emoji: horse, ngựa…", _fSearch, D2D1::RectF(tx + 4, sy, textRight, sy + sh), _bTertiary);
     _rt->FillRoundedRectangle(D2D1::RoundedRect(badge, 5, 5), _bBadge);
     text(_vietnamese ? L"VI" : L"EN", _fBadge, badge, _bSecondary);
+    if (_closeHover) _rt->FillRoundedRectangle(D2D1::RoundedRect(xBtn, 5, 5), _bSep);
+    float cx = (xBtn.left + xBtn.right) * 0.5f, cy = (xBtn.top + xBtn.bottom) * 0.5f, crHalf = 4.5f;
+    ID2D1Brush* xBrush = _closeHover ? _bText : _bSecondary;
+    _rt->DrawLine(D2D1::Point2F(cx - crHalf, cy - crHalf), D2D1::Point2F(cx + crHalf, cy + crHalf), xBrush, 1.6f);
+    _rt->DrawLine(D2D1::Point2F(cx + crHalf, cy - crHalf), D2D1::Point2F(cx - crHalf, cy + crHalf), xBrush, 1.6f);
     _rt->FillRectangle(D2D1::RectF(0, SEARCH_H, WIDTH, SEARCH_H + 1), _bSep);
     // grid
     float gt = SEARCH_H + 1, gb = HEIGHT - FOOTER_H - 1;
@@ -506,7 +518,8 @@ static void paint() {
         if (r.header) { float pad = r.h - 20; text(r.title, _fHeader, D2D1::RectF(GRID_X, y + pad, WIDTH - GRID_X, y + pad + 14), _bSecondary); continue; }
         for (int c = 0; c < r.count; c++) {
             int idx = r.start + c; D2D1_RECT_F cr = cellRect(r, c);
-            if (idx == _selected) _rt->FillRoundedRectangle(D2D1::RoundedRect(cr, 8, 8), _bSelect);
+            if (idx == _flashIndex) _rt->FillRoundedRectangle(D2D1::RoundedRect(cr, 8, 8), _bFlash);
+            else if (idx == _selected) _rt->FillRoundedRectangle(D2D1::RoundedRect(cr, 8, 8), _bSelect);
             text(_all[_visible[idx]].withSkin(_tone), _fEmoji, cr, _bText);
         }
     }
@@ -558,10 +571,18 @@ static void paint() {
 
 static void choose(const Emoji* e) {
     if (!e) return;
-    std::wstring t = e->withSkin(_tone), ch = e->ch;   // copy before close() so index teardown is always safe
+    std::wstring t = e->withSkin(_tone), ch = e->ch;
     usageRecord(ch);
-    close();
     core::insertText(t);
+    // Keep the window open so the user can insert multiple emojis in a row (dismiss via ×, click outside, Esc, Ctrl+W,
+    // or the emoji hotkey). Frequently Used stays frozen until the next open so rows never jump under the cursor;
+    // highlighting any search query lets typing start a new search immediately while clicks/arrows keep the current results.
+    if (!_raw.empty()) _allSelected = true;
+    _flashIndex = _selected;
+    if (_win) {
+        SetTimer(_win, TIMER_FLASH, 120, nullptr);
+        InvalidateRect(_win, nullptr, FALSE);
+    }
 }
 static int cellAt(int px, int py) {   // index of the emoji under the point (client pixels), -1 if none
     float x = px * 96.0f / _dpi, y = py * 96.0f / _dpi;
@@ -611,13 +632,30 @@ static LRESULT CALLBACK proc(HWND h, UINT m, WPARAM w, LPARAM l) {
     case WM_TIMER:
         if (w == TIMER_CARET) { _caret = !_caret; InvalidateRect(h, nullptr, FALSE); }
         else if (w == TIMER_UNLOAD) { KillTimer(h, TIMER_UNLOAD); if (!_open) unloadIndex(); }
+        else if (w == TIMER_FLASH) { KillTimer(h, TIMER_FLASH); if (_flashIndex >= 0) { _flashIndex = -1; InvalidateRect(h, nullptr, FALSE); } }
         return 0;
     case WM_MOUSEMOVE: {   // hover selects only when the mouse really moved (not when the grid scrolled under it)
-        POINT p; GetCursorPos(&p); if (p.x == _lastMouse.x && p.y == _lastMouse.y) return 0; _lastMouse = p;
-        int i = cellAt(GET_X_LPARAM(l), GET_Y_LPARAM(l)); if (i >= 0 && i != _selected) { _selected = i; InvalidateRect(h, nullptr, FALSE); }
+        if (!_trackingLeave) { TRACKMOUSEEVENT tme = {sizeof(tme), TME_LEAVE, h, 0}; _trackingLeave = TrackMouseEvent(&tme) != FALSE; }
+        float x = GET_X_LPARAM(l) * 96.0f / _dpi, y = GET_Y_LPARAM(l) * 96.0f / _dpi;
+        bool overClose = inRect(x, y, closeRect());
+        bool dirty = false;
+        if (overClose != _closeHover) { _closeHover = overClose; dirty = true; }
+        POINT p; GetCursorPos(&p);
+        if (p.x != _lastMouse.x || p.y != _lastMouse.y) {
+            _lastMouse = p;
+            int i = cellAt(GET_X_LPARAM(l), GET_Y_LPARAM(l));
+            if (i >= 0 && i != _selected) { _selected = i; dirty = true; }
+        }
+        if (dirty) InvalidateRect(h, nullptr, FALSE);
         return 0; }
+    case WM_MOUSELEAVE:
+        _trackingLeave = false;
+        if (_closeHover) { _closeHover = false; InvalidateRect(h, nullptr, FALSE); }
+        return 0;
     case WM_LBUTTONDOWN: {
-        float x = GET_X_LPARAM(l) * 96.0f / _dpi, y = GET_Y_LPARAM(l) * 96.0f / _dpi; D2D1_RECT_F tr = toneRect();
+        float x = GET_X_LPARAM(l) * 96.0f / _dpi, y = GET_Y_LPARAM(l) * 96.0f / _dpi;
+        if (inRect(x, y, closeRect())) { close(); return 0; }
+        D2D1_RECT_F tr = toneRect();
         if (x >= tr.left - 4 && x <= tr.right + 4 && y >= tr.top - 4) { _tone = (_tone + 1) % 6; prefs::setInt(L"EmojiSkinTone", _tone); InvalidateRect(h, nullptr, FALSE); return 0; }
         int i = cellAt(GET_X_LPARAM(l), GET_Y_LPARAM(l)); if (i >= 0) { _selected = i; choose(_current()); }
         return 0; }
@@ -646,6 +684,7 @@ void toggle() { _open ? close() : open(); }
 void open() {
     loadIndex(); prepare(); if (!_win) return;
     resetModel(core::language() == 1);
+    _flashIndex = -1; _closeHover = false; _trackingLeave = false;
     POINT p; GetCursorPos(&p); HMONITOR mon = MonitorFromPoint(p, MONITOR_DEFAULTTONEAREST); MONITORINFO mi = {sizeof(mi)}; GetMonitorInfoW(mon, &mi);
     UINT dpi = GetDpiForWindow(_win); _dpi = (float)dpi; float s = dpi / 96.0f;
     int w = (int)(WIDTH * s), hgt = (int)(HEIGHT * s); RECT a = mi.rcWork;
@@ -654,14 +693,17 @@ void open() {
     SetWindowPos(_win, HWND_TOPMOST, x, y, w, hgt, SWP_NOACTIVATE | SWP_SHOWWINDOW);
     core::setEmojiPickerOpen(true, _win); _open = true; _caret = true;
     KillTimer(_win, TIMER_UNLOAD);
+    KillTimer(_win, TIMER_FLASH);
     SetTimer(_win, TIMER_CARET, 530, nullptr);
     InvalidateRect(_win, nullptr, FALSE);
 }
 void close() {
     if (!_open) return;
-    _open = false; core::setEmojiPickerOpen(false, nullptr);
+    _open = false; _flashIndex = -1; _closeHover = false; _trackingLeave = false;
+    core::setEmojiPickerOpen(false, nullptr);
     if (_win) {
         KillTimer(_win, TIMER_CARET);
+        KillTimer(_win, TIMER_FLASH);
         ShowWindow(_win, SW_HIDE);
         dropGraphics();   // release DXGI/D2D swapchain immediately while hidden
         SetTimer(_win, TIMER_UNLOAD, 30000, nullptr);   // free index + factories if another window keeps --ui alive
