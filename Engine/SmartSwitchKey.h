@@ -35,4 +35,9 @@ int getAppInputMethodStatus(const string& bundleId, const int& currentInputMetho
  */
 void setAppInputMethodStatus(const string& bundleId, const int& language);
 
+/**
+ * True when entries or their recent-use order changed since the last load or save (so a clean exit can persist it).
+ */
+bool isSmartSwitchKeyDirty();
+
 #endif /* SmartSwitchKey_h */

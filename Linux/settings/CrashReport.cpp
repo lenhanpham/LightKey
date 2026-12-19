@@ -35,7 +35,14 @@ static void askWithDialog(GtkApplication* app) {
     adw_dialog_present(d, nullptr);
 }
 
-void crashReport(GtkApplication* app, bool dialog) {
+void crashReport(GtkApplication* app, bool dialog, const std::string& reportName) {
+    if (!reportName.empty()) {
+        // already selected and marked handled by lightkey-helper (or main()'s pre-GTK notification fallback)
+        _report = bg::resolveReport(reportName);
+        if (_report.empty()) return;
+        askWithDialog(app);
+        return;
+    }
     std::vector<std::string> files = crash::pending();
     if (files.empty()) return;
     _report = files.front();

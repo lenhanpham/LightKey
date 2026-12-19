@@ -8,6 +8,7 @@
 #include <sstream>
 #include <map>
 #include <ctime>
+#include <sys/resource.h>
 #include <unistd.h>
 using namespace lightkey;
 static int fails = 0, total = 0;
@@ -96,6 +97,57 @@ int main() {
     prefs::setInt(("TLStat_" + day(0) + "_words_vi").c_str(), 11); prefs::flushStats(); prefs::reload();
     auto again = prefsStats();
     expect("a second fold adds nothing twice", again["TLStat_0000-00-00_words_vi"] == 210 && again["TLStat_" + day(0) + "_words_vi"] == 11 && statSumOf(again, 0, "words_vi") == statSumOf(raw, 0, "words_vi") + 1);
+
+    // failed open (EMFILE) does not clear _v or cache the stamp: recovery reloads and keeps existing settings
+    prefs::setInt("Keep1", 111); prefs::setInt("Keep2", 222);
+    {
+        struct rlimit orig = {}, zero = {};
+        if (getrlimit(RLIMIT_NOFILE, &orig) == 0) {
+            zero = orig; zero.rlim_cur = 0;
+            if (setrlimit(RLIMIT_NOFILE, &zero) == 0) {
+                prefs::reload();   // fopen fails with EMFILE while stat() still succeeds
+                setrlimit(RLIMIT_NOFILE, &orig);
+                expect("EMFILE reload preserves in-memory settings", prefs::getInt("Keep1", 0) == 111 && prefs::getInt("Keep2", 0) == 222);
+                // another process modifies the file with same or different content; invalidated stamp forces reload
+                expect("EMFILE invalidates cached stamp so reloadIfChanged recovers", prefs::reloadIfChanged());
+                // repeat EMFILE and then immediately write a new key without explicit reloadIfChanged
+                setrlimit(RLIMIT_NOFILE, &zero);
+                prefs::reload();
+                setrlimit(RLIMIT_NOFILE, &orig);
+                prefs::setInt("Keep3", 333);
+                std::string disk = slurp(cfg + "/settings.json");
+                expect("write after EMFILE recovery keeps existing settings", disk.find("\"Keep1\": 111") != std::string::npos && disk.find("\"Keep2\": 222") != std::string::npos && disk.find("\"Keep3\": 333") != std::string::npos);
+            }
+        }
+    }
+
+    // external clear of stats.json (Settings click "Xoá") is honored even when engine had folded an older snapshot
+    {
+        std::string tmp = statsFile + ".ext";
+        { std::ofstream f(tmp); f << "{\n\"TLStat_" << day(30) << "_words_vi\": 500,\n\"TLStat_" << day(0) << "_words_vi\": 20\n}\n"; }
+        rename(tmp.c_str(), statsFile.c_str());
+        prefs::reload();   // loads and folds day(30) in memory (_statsFolded=true, nobody typed)
+        // simulate Settings clearing stats.json on disk before clear-log arrives
+        { std::ofstream f(tmp); f << "{\n\n}\n"; }
+        rename(tmp.c_str(), statsFile.c_str());
+        prefs::flushStats();
+        expect("flush after external clear does not resurrect clean folded stats", slurp(statsFile).find("TLStat_") == std::string::npos && prefsStats().empty());
+    }
+    // external clear while engine also has a new increment: only the new increment is written, old totals stay gone
+    {
+        std::string tmp = statsFile + ".ext";
+        { std::ofstream f(tmp); f << "{\n\"TLStat_" << day(30) << "_words_vi\": 500,\n\"TLStat_" << day(0) << "_words_vi\": 20\n}\n"; }
+        rename(tmp.c_str(), statsFile.c_str());
+        prefs::reload();
+        std::string todayK = "TLStat_" + day(0) + "_words_vi";
+        prefs::setInt(todayK.c_str(), prefs::getInt(todayK.c_str(), 0) + 1);   // +1 delta
+        { std::ofstream f(tmp); f << "{\n\n}\n"; }
+        rename(tmp.c_str(), statsFile.c_str());
+        prefs::flushStats();
+        std::string after = slurp(statsFile);
+        expect("flush after external clear with new word does not resurrect old totals", after.find("0000-00-00") == std::string::npos && prefs::getInt(todayK.c_str(), 0) == 1);
+    }
+
     std::string rm = "rm -rf " + std::string(dir); if (system(rm.c_str())) {}
     printf("%d/%d passed\n", total - fails, total);
     return fails ? 1 : 0;

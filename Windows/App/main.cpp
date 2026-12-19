@@ -423,6 +423,7 @@ static LRESULT CALLBACK wndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
         if (_iconV) DestroyIcon(_iconV); if (_iconE) DestroyIcon(_iconE);
         _iconV = makeIcon(L'V', dark, dpi); _iconE = makeIcon(L'E', dark, dpi);
         updateTray(core::language()); return 0; }
+    case WM_ENDSESSION: if (wp) core::flushForExit(); return 0;   // sign-out / shutdown may end the process without WM_DESTROY
     case WM_DESTROY: core::stop(); if (_wtsRegistered) WTSUnRegisterSessionNotification(h); Shell_NotifyIconW(NIM_DELETE, &_nid); if (_iconV) DestroyIcon(_iconV); if (_iconE) DestroyIcon(_iconE); PostQuitMessage(0); return 0;
     }
     return DefWindowProcW(h, msg, wp, lp);
@@ -436,8 +437,8 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR cmdLine, int) {
     // priority; EcoQoS only for the silent daily check (the manual one talks to the user)
     if (cmdLine && wcsstr(cmdLine, L"--update-manual")) { lowerChildPriority(false); return lightkey::updater::runOutOfProcess(true); }
     if (cmdLine && wcsstr(cmdLine, L"--update-check")) { lowerChildPriority(true); return lightkey::updater::runOutOfProcess(false); }
-    // Crash report child (--crash-send, started by crash::checkAtLaunch): the question and the upload, out of LightKeyTray
-    if (cmdLine && wcsstr(cmdLine, L"--crash-send")) { lowerChildPriority(false); return lightkey::crash::runOutOfProcess(); }
+    // Crash report child (--crash-send "<filename>", started by crash::checkAtLaunch): the question and upload, out of LightKeyTray
+    if (cmdLine && wcsstr(cmdLine, L"--crash-send")) { lowerChildPriority(false); return lightkey::crash::runOutOfProcess(cmdLine); }
     // --open-url <name>: one of LightKey's pages in the browser, out of LightKeyTray
     if (cmdLine && wcsstr(cmdLine, L"--open-url")) return openNamedUrl(cmdLine);
     // Out-of-process UI helper mode (--ui <mode>): runs only the requested UI window(s) and exits on close

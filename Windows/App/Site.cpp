@@ -161,12 +161,21 @@ void noteInput() {
     _lastActivity.store(GetTickCount64());
     if (_idleWait.load() && _idleWait.exchange(false) && _wake) SetEvent(_wake);
 }
+static void markFocusUnknown() {
+    unsigned long long v = _focus.load();
+    while (!_focus.compare_exchange_weak(v, ((v & ~(unsigned long long)FOCUS_STATE) + 4) | FOCUS_UNKNOWN)) {}
+}
 /// The worker's wait between checks: the 1 s poll while the user is active, else until _wake (input, a focus change,
 /// a setting change). The flag is published before the last look at the clock, so input arriving meanwhile still wakes it.
+/// Entering idle marks the focus unknown so a field that became a password field without a focus event during idle is
+/// re-checked before the first key back is converted or logged.
 static void waitForWork() {
     if (GetTickCount64() - _lastActivity.load() < ACTIVE_MS) { waitPumping(_wake, 1000); return; }
     _idleWait.store(true);
-    if (GetTickCount64() - _lastActivity.load() >= ACTIVE_MS) waitPumping(_wake, INFINITE);
+    if (GetTickCount64() - _lastActivity.load() >= ACTIVE_MS) {
+        markFocusUnknown();
+        waitPumping(_wake, INFINITE);
+    }
     _idleWait.store(false);
 }
 struct FocusKey {
@@ -198,7 +207,7 @@ void pollPassword(HWND hwnd, LONG idObject, LONG idChild) {
     // the element already read by UI Automation and found plain (editors and web pages fire focus events while you type):
     // keep converting the keys and re-check quietly; a password answer still lands, as the generation is the same
     if (same && (v & FOCUS_STATE) == FOCUS_PLAIN && !isAmbiguous(key)) { if (_wake) SetEvent(_wake); return; }
-    while (!_focus.compare_exchange_weak(v, ((v & ~(unsigned long long)FOCUS_STATE) + 4) | FOCUS_UNKNOWN)) {}
+    markFocusUnknown();
     if (_wake) SetEvent(_wake);
 }
 /// Publishes a check's answer, unless the focus changed since the check started (then a newer check is on its way).

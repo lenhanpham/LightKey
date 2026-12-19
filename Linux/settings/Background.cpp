@@ -103,4 +103,10 @@ bool askWithNotification(const std::string& report) {
     if (a.rfind("send", 0) == 0 || a.rfind("always", 0) == 0) sendReport(report);
     return true;   // closed without an answer = not sent
 }
+std::string resolveReport(const std::string& name) {
+    if (name.empty() || name == "." || name == ".." || name.find('/') != std::string::npos || name.find('\\') != std::string::npos) return "";
+    std::string path = crash::dir() + "/" + name;
+    struct stat st;
+    return (stat(path.c_str(), &st) == 0 && S_ISREG(st.st_mode)) ? path : "";
+}
 }  // namespace bg

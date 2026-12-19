@@ -653,8 +653,8 @@ void checkUpdate(GtkApplication* app, bool quiet) {
 }
 
 // ---- entry ------------------------------------------------------------------------------------------------------
-static std::string _mode; static bool _quiet = false, _dialog = false;
-static void dispatchMode(GtkApplication* app, const std::string& mode, bool quiet, bool dialog) {
+static std::string _mode, _reportName; static bool _quiet = false, _dialog = false;
+static void dispatchMode(GtkApplication* app, const std::string& mode, bool quiet, bool dialog, const std::string& reportName = "") {
     loadCss();
     if (mode == "--log") buildLog(app);
     else if (mode == "--about") buildAbout(app);
@@ -662,39 +662,46 @@ static void dispatchMode(GtkApplication* app, const std::string& mode, bool quie
     else if (mode == "--guide") buildGuide(app, false);
     else if (mode == "--emoji") buildEmoji(app);
     else if (mode == "--check-update") checkUpdate(app, quiet);
-    else if (mode == "--crash-report") crashReport(app, dialog);
+    else if (mode == "--crash-report") crashReport(app, dialog, reportName);
     else if (!prefs::getInt("OnboardingDone", 0)) buildGuide(app, true);   // first run: the guide, then this window
     else buildMain(app);
 }
 static void onActivate(GtkApplication* app, gpointer) {
-    dispatchMode(app, _mode, _quiet, _dialog);
+    dispatchMode(app, _mode, _quiet, _dialog, _reportName);
 }
 static int onCommandLine(GApplication* app, GApplicationCommandLine* cl, gpointer) {
     gint argc = 0; gchar** argv = g_application_command_line_get_arguments(cl, &argc);
-    std::string mode; bool quiet = false, dialog = false;
+    std::string mode, reportName; bool quiet = false, dialog = false;
     for (int i = 1; i < argc; i++) {
         if (!strcmp(argv[i], "--quiet")) quiet = true;
         else if (!strcmp(argv[i], "--dialog")) dialog = true;
+        else if (!strcmp(argv[i], "--report") && i + 1 < argc) reportName = argv[++i];
         else if (!strncmp(argv[i], "--", 2)) mode = argv[i];
     }
     g_strfreev(argv);
-    dispatchMode(GTK_APPLICATION(app), mode, quiet, dialog);
+    dispatchMode(GTK_APPLICATION(app), mode, quiet, dialog, reportName);
     return 0;
 }
 int main(int argc, char** argv) {
-    for (int i = 1; i < argc; i++) { if (!strcmp(argv[i], "--quiet")) _quiet = true; else if (!strcmp(argv[i], "--dialog")) _dialog = true; else if (!strncmp(argv[i], "--", 2)) _mode = argv[i]; }
+    for (int i = 1; i < argc; i++) {
+        if (!strcmp(argv[i], "--quiet")) _quiet = true;
+        else if (!strcmp(argv[i], "--dialog")) _dialog = true;
+        else if (!strcmp(argv[i], "--report") && i + 1 < argc) _reportName = argv[++i];
+        else if (!strncmp(argv[i], "--", 2)) _mode = argv[i];
+    }
     // Quiet daily update check needs no GTK4/libadwaita initialization
     if (_mode == "--check-update" && _quiet) { checkUpdate(nullptr, true); return 0; }
     // Crash report fallback (when invoked directly without lightkey-helper): try the auto-send / notification path
-    // before initializing GTK, and only start GTK if the dialog fallback is needed.
-    if (_mode == "--crash-report" && !_dialog) {
+    // before initializing GTK, and pass the exact selected report to the dialog without rolling back CrashReportsSeenUntil.
+    if (_mode == "--crash-report" && !_dialog && _reportName.empty()) {
         std::vector<std::string> files = crash::pending();
         if (files.empty()) return 0;
-        int seenBefore = prefs::getInt("CrashReportsSeenUntil", 0);
+        std::string report = files.front();
         prefs::setInt("CrashReportsSeenUntil", (int)time(nullptr));
-        if (prefs::getInt("CrashReportsAuto", 0)) { bg::sendReport(files.front()); return 0; }
-        if (bg::askWithNotification(files.front())) return 0;
-        prefs::setInt("CrashReportsSeenUntil", seenBefore);
+        if (prefs::getInt("CrashReportsAuto", 0)) { bg::sendReport(report); return 0; }
+        if (bg::askWithNotification(report)) return 0;
+        size_t sl = report.rfind('/');
+        _reportName = sl == std::string::npos ? report : report.substr(sl + 1);
         _dialog = true;
     }
     // an emoji hotkey saved before the recorder's rules (no Ctrl/Alt/Super, or the switch hotkey's keys) is cleared, so the window asks for a new one

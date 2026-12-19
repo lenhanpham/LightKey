@@ -534,13 +534,21 @@ static void paint() {
         icon = (HICON)LoadImageW(_inst, MAKEINTRESOURCEW(IDI_APP), IMAGE_ICON, iconPx, iconPx, LR_DEFAULTCOLOR);
     if (icon) {   // the app icon's pixels, premultiplied, as a bitmap of this render target
         ICONINFO ii; if (GetIconInfo(icon, &ii)) {
-            BITMAP bm; GetObject(ii.hbmColor, sizeof(bm), &bm); std::vector<DWORD> px(bm.bmWidth * bm.bmHeight);
-            BITMAPINFO bi = {}; bi.bmiHeader.biSize = sizeof(bi.bmiHeader); bi.bmiHeader.biWidth = bm.bmWidth; bi.bmiHeader.biHeight = -bm.bmHeight; bi.bmiHeader.biPlanes = 1; bi.bmiHeader.biBitCount = 32; bi.bmiHeader.biCompression = BI_RGB;
-            HDC dc = GetDC(nullptr); GetDIBits(dc, ii.hbmColor, 0, bm.bmHeight, px.data(), &bi, DIB_RGB_COLORS); ReleaseDC(nullptr, dc);
-            for (auto& p : px) { BYTE a = p >> 24; if (a && a < 255) { BYTE r = (BYTE)(((p >> 16) & 255) * a / 255), g = (BYTE)(((p >> 8) & 255) * a / 255), b = (BYTE)((p & 255) * a / 255); p = (a << 24) | (r << 16) | (g << 8) | b; } }
-            _rt->CreateBitmap(D2D1::SizeU(bm.bmWidth, bm.bmHeight), px.data(), bm.bmWidth * 4, D2D1::BitmapProperties(D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED)), &_iconBmp);
-            if (_iconBmp) _iconBmpPx = iconPx;
-            DeleteObject(ii.hbmColor); DeleteObject(ii.hbmMask);
+            BITMAP bm = {};
+            if (ii.hbmColor && GetObject(ii.hbmColor, sizeof(bm), &bm) && bm.bmWidth > 0 && bm.bmHeight > 0) {
+                std::vector<DWORD> px((size_t)bm.bmWidth * bm.bmHeight);
+                BITMAPINFO bi = {}; bi.bmiHeader.biSize = sizeof(bi.bmiHeader); bi.bmiHeader.biWidth = bm.bmWidth; bi.bmiHeader.biHeight = -bm.bmHeight; bi.bmiHeader.biPlanes = 1; bi.bmiHeader.biBitCount = 32; bi.bmiHeader.biCompression = BI_RGB;
+                HDC dc = GetDC(nullptr);
+                int copied = dc ? GetDIBits(dc, ii.hbmColor, 0, bm.bmHeight, px.data(), &bi, DIB_RGB_COLORS) : 0;
+                if (dc) ReleaseDC(nullptr, dc);
+                if (copied == bm.bmHeight) {   // only cache complete pixels; a transient failure retries on the next paint
+                    for (auto& p : px) { BYTE a = p >> 24; if (a && a < 255) { BYTE r = (BYTE)(((p >> 16) & 255) * a / 255), g = (BYTE)(((p >> 8) & 255) * a / 255), b = (BYTE)((p & 255) * a / 255); p = (a << 24) | (r << 16) | (g << 8) | b; } }
+                    _rt->CreateBitmap(D2D1::SizeU(bm.bmWidth, bm.bmHeight), px.data(), bm.bmWidth * 4, D2D1::BitmapProperties(D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED)), &_iconBmp);
+                    if (_iconBmp) _iconBmpPx = iconPx;
+                }
+            }
+            if (ii.hbmColor) DeleteObject(ii.hbmColor);
+            if (ii.hbmMask) DeleteObject(ii.hbmMask);
         }
         DestroyIcon(icon);
     }

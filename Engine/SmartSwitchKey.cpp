@@ -25,6 +25,7 @@ struct SmartSwitchEntry {
 static const size_t kSmartSwitchMaxEntries = 4000;   // also keeps the 16-bit saved count far from wrapping
 static vector<SmartSwitchEntry> _smartSwitchKeyData;   // sorted by key
 static Uint32 _clock = 0;
+static bool _dirty = false;   // entries or lookup-recency order changed since last load/save
 static string _cacheKey = ""; //use cache for faster
 static Int8 _cacheData = 0; //use cache for faster
 
@@ -78,7 +79,7 @@ static void trimToCap(bool sitesFirst) {
 
 void initSmartSwitchKey(const Byte* pData, const int& size) {
     _smartSwitchKeyData.clear();
-    _cacheKey.clear(); _cacheData = 0; _clock = 0;
+    _cacheKey.clear(); _cacheData = 0; _clock = 0; _dirty = false;
     if (pData == NULL) return;
     Uint16 count = 0;
     Uint32 cursor = 0;
@@ -112,7 +113,9 @@ void initSmartSwitchKey(const Byte* pData, const int& size) {
         w++;
     }
     _smartSwitchKeyData.resize(w);
+    size_t beforeTrim = _smartSwitchKeyData.size();
     trimToCap(true);
+    if (_smartSwitchKeyData.size() != beforeTrim) _dirty = true;
     if (_smartSwitchKeyData.capacity() > _smartSwitchKeyData.size() + 64) _smartSwitchKeyData.shrink_to_fit();
 }
 
@@ -138,6 +141,11 @@ void getSmartSwitchKeySaveData(vector<Byte>& outData) {
         outData.insert(outData.end(), e.key.begin(), e.key.end());
         outData.push_back((Byte)e.value);
     }
+    _dirty = false;
+}
+
+bool isSmartSwitchKeyDirty() {
+    return _dirty;
 }
 
 int getAppInputMethodStatus(const string& bundleId, const int& currentInputMethod) {
@@ -146,7 +154,10 @@ int getAppInputMethodStatus(const string& bundleId, const int& currentInputMetho
     }
     vector<SmartSwitchEntry>::iterator it = findEntry(bundleId);
     if (it != _smartSwitchKeyData.end()) {
-        it->used = tick();
+        if (it->used != _clock) {
+            it->used = tick();
+            _dirty = true;
+        }
         _cacheKey = bundleId;
         _cacheData = it->value;
         return _cacheData;
@@ -156,6 +167,7 @@ int getAppInputMethodStatus(const string& bundleId, const int& currentInputMetho
     SmartSwitchEntry e; e.key = bundleId; e.value = _cacheData; e.used = tick();
     _smartSwitchKeyData.insert(lower_bound(_smartSwitchKeyData.begin(), _smartSwitchKeyData.end(), bundleId, keyLess), std::move(e));
     trimToCap(false);
+    _dirty = true;
     return -1;
 }
 
@@ -169,6 +181,7 @@ void setAppInputMethodStatus(const string& bundleId, const int& language) {
         _smartSwitchKeyData.insert(lower_bound(_smartSwitchKeyData.begin(), _smartSwitchKeyData.end(), bundleId, keyLess), std::move(e));
         trimToCap(false);
     }
+    _dirty = true;
     _cacheKey = bundleId;
     _cacheData = language;
 }

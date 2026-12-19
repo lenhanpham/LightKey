@@ -10,6 +10,7 @@ namespace lightkey { namespace core {
 
 bool start();                       // install hooks (needs a message loop on the calling thread)
 void stop();
+void flushForExit();                // persists pending typing-log counters/lines and dirty smart-switch recency (WM_ENDSESSION / stop)
 bool isRunning();
 int language();                     // 0 English, 1 Vietnamese
 void setLanguageByUser(int lang);   // from the tray menu / settings window

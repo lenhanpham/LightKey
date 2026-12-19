@@ -95,6 +95,30 @@ int main() {
         initSmartSwitchKey(in.data(), (int)in.size());
         CHECK(parse(save()).size() == 1);
     }
+    // 8. lookup-only recency marks dirty so a clean restart persists the new eviction rank
+    {
+        initSmartSwitchKey(nullptr, 0);
+        for (int i = 0; i < 4000; i++) setAppInputMethodStatus("app" + to_string(i), i & 1);
+        vector<Byte> initial = save();
+        CHECK(!isSmartSwitchKeyDirty());
+        initSmartSwitchKey(initial.data(), (int)initial.size());
+        CHECK(!isSmartSwitchKeyDirty());
+        // looking up the already-most-recent entry does not change order
+        CHECK(getAppInputMethodStatus("app3999", 1) == 1);
+        CHECK(!isSmartSwitchKeyDirty());
+        // looking up the oldest entry (with its already-active language) marks dirty
+        CHECK(getAppInputMethodStatus("app0", 0) == 0);
+        CHECK(isSmartSwitchKeyDirty());
+        // clean exit saves when dirty, restart loads the updated order, next insert evicts app1 (not app0)
+        vector<Byte> saved = save();
+        CHECK(!isSmartSwitchKeyDirty());
+        initSmartSwitchKey(saved.data(), (int)saved.size());
+        setAppInputMethodStatus("brandnew.exe", 1);
+        auto p = parse(save());
+        bool has0 = false, has1 = false;
+        for (auto& e : p) { has0 |= e.first == "app0"; has1 |= e.first == "app1"; }
+        CHECK(has0 && !has1);
+    }
     printf(fails ? "smart switch memory: %d FAILED\n" : "smart switch memory: ok\n", fails);
     return fails ? 1 : 0;
 }

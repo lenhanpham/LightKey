@@ -19,4 +19,6 @@ std::string sendReport(const std::string& path);
 /// The question as a notification: blocks until the user picks an action or closes it, and acts on the answer (sends,
 /// CrashReportsAuto for "always"). False when it couldn't be shown (no notification server with actions).
 bool askWithNotification(const std::string& report);
+/// Validates a report filename (basename only, inside crash::dir()) and returns its full path, or "" if invalid/missing.
+std::string resolveReport(const std::string& name);
 }

@@ -130,6 +130,9 @@ static void saveSmartSwitchKeyData() {
     getSmartSwitchKeySaveData(buf);
     prefs::setBinary("smartSwitchKey", buf.data(), buf.size());
 }
+void flushSmartSwitchIfDirty() {
+    if (isSmartSwitchKeyDirty()) saveSmartSwitchKeyData();
+}
 static void VKLanguageChanged(bool rememberForContext) {
     // no language memory inside an excluded app (it would apply after un-excluding it)
     if (rememberForContext && vUseSmartSwitchKey && !_frontExcluded) { setAppInputMethodStatus(_frontApp, vLanguage); saveSmartSwitchKeyData(); }
@@ -424,5 +427,5 @@ void init(Output out) {
     initSmartSwitchKey(data.data(), (int)data.size());
     _tlApp = _frontApp;
 }
-void shutdown() { flushTypingLog(); }
+void shutdown() { flushTypingLog(); flushSmartSwitchIfDirty(); }
 }}

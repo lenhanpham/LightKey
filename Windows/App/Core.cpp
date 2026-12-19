@@ -301,18 +301,26 @@ static std::string SmartSwitchContextKey() {
 }
 // Saved right after the current key is handled, not inside the keyboard hook: the whole per-app and per-site table is
 // written to the registry, and an auto switch mid-typing would otherwise pay for it on the key (Mac: c334724).
+// Lookup-only recency updates use a 60 s coalesced timer (and are also flushed on clean exit / WM_ENDSESSION).
 static UINT_PTR _saveTimer = 0;
+static UINT_PTR _recencySaveTimer = 0;
 static void saveSmartSwitchKeyDataNow() {
     if (_saveTimer) { KillTimer(nullptr, _saveTimer); _saveTimer = 0; }
+    if (_recencySaveTimer) { KillTimer(nullptr, _recencySaveTimer); _recencySaveTimer = 0; }
     std::vector<Byte> buf;
     getSmartSwitchKeySaveData(buf);
     prefs::setBinary(L"smartSwitchKey", buf.data(), (DWORD)buf.size());
 }
 static void saveSmartSwitchKeyData() {
     if (_saveTimer) return;
+    if (_recencySaveTimer) { KillTimer(nullptr, _recencySaveTimer); _recencySaveTimer = 0; }
     // a thread timer: its WM_TIMER is dispatched by the message loop once the hook has returned
     _saveTimer = SetTimer(nullptr, 0, 0, [](HWND, UINT, UINT_PTR, DWORD) { saveSmartSwitchKeyDataNow(); });
     if (!_saveTimer) saveSmartSwitchKeyDataNow();
+}
+static void scheduleRecencySave() {
+    if (_saveTimer || _recencySaveTimer) return;
+    _recencySaveTimer = SetTimer(nullptr, 0, 60000, [](HWND, UINT, UINT_PTR, DWORD) { saveSmartSwitchKeyDataNow(); });
 }
 static void VKLanguageChanged(bool rememberForContext) {
     // no language memory inside an excluded app (it would apply after un-excluding)
@@ -326,6 +334,7 @@ static void ApplySmartSwitch() {
         if (_languageTemp != -1) { vLanguage = _languageTemp & 0x01; VKLanguageChanged(false); TLContext(vLanguage); startNewSession(); }
         else saveSmartSwitchKeyData();
     }
+    if (isSmartSwitchKeyDirty()) scheduleRecencySave();
 }
 static bool AutoSwitchPaused();
 void onForegroundChanged() {
@@ -831,9 +840,12 @@ bool start() {
     _focusHook = SetWinEventHook(EVENT_OBJECT_FOCUS, EVENT_OBJECT_FOCUS, nullptr, [](HWINEVENTHOOK, DWORD, HWND h, LONG obj, LONG child, DWORD, DWORD) { site::pollPassword(h, obj, child); }, 0, 0, WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
     return _kbHook != nullptr;
 }
-void stop() {
+void flushForExit() {
     flushTypingLog();
-    if (_saveTimer) saveSmartSwitchKeyDataNow();
+    if (_saveTimer || _recencySaveTimer || isSmartSwitchKeyDirty()) saveSmartSwitchKeyDataNow();
+}
+void stop() {
+    flushForExit();
     if (_kbHook) UnhookWindowsHookEx(_kbHook); if (_mouseHook) UnhookWindowsHookEx(_mouseHook); if (_fgHook) UnhookWinEvent(_fgHook); if (_focusHook) UnhookWinEvent(_focusHook);
     _kbHook = nullptr; _mouseHook = nullptr; _fgHook = nullptr;
 }

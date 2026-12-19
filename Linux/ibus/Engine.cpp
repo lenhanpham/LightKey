@@ -16,6 +16,7 @@
 #include <cstdlib>
 #include <cstdio>
 #include <unistd.h>
+#include <signal.h>
 #include <ctime>
 #include <glob.h>
 #include <dirent.h>
@@ -219,10 +220,16 @@ static bool isWaylandSession() {
 }
 /// True if an Xwayland process is currently running (cached for 5 s). On GNOME Wayland with on-demand Xwayland,
 /// calling XOpenDisplay when Xwayland is not running would launch it (30-80 MB) and keep it from ever exiting.
-static bool xwaylandRunning() {
+static bool xwaylandRunning(bool* fromCache = nullptr, gint64* remainMs = nullptr) {
     static gint64 checkedUs = 0; static bool running = false;
     gint64 now = g_get_monotonic_time();
-    if (checkedUs && now - checkedUs < 5 * G_USEC_PER_SEC) return running;
+    if (checkedUs && now - checkedUs < 5 * G_USEC_PER_SEC) {
+        if (fromCache) *fromCache = true;
+        if (remainMs) *remainMs = (5 * G_USEC_PER_SEC - (now - checkedUs)) / 1000;
+        return running;
+    }
+    if (fromCache) *fromCache = false;
+    if (remainMs) *remainMs = 0;
     checkedUs = now; running = false;
     DIR* proc = opendir("/proc");
     if (!proc) return false;
@@ -244,15 +251,26 @@ static bool xwaylandRunning() {
 }
 #endif
 /// The focused X11 window's class (WM_CLASS res_class), and its instance name in *instance; "" for both when the
-/// focus is on a Wayland window (XWayland then has no X focus window with a class).
-static std::string frontAppX11(std::string* instance = nullptr) {
+/// focus is on a Wayland window (XWayland then has no X focus window with a class). When a cached negative scan or
+/// the connection throttle deferred detection, *retryAfterMs is set so the caller can schedule one focus-scoped retry.
+static std::string frontAppX11(std::string* instance = nullptr, guint* retryAfterMs = nullptr) {
     if (instance) instance->clear();
+    if (retryAfterMs) *retryAfterMs = 0;
 #ifdef LIGHTKEY_HAVE_X11
     static Display* d = nullptr; static gint64 lastTryUs = 0; static bool dead = false;
     if (!d) {
-        if (isWaylandSession() && !xwaylandRunning()) return "";
+        if (isWaylandSession()) {
+            bool cached = false; gint64 remMs = 0;
+            if (!xwaylandRunning(&cached, &remMs)) {
+                if (cached && retryAfterMs) *retryAfterMs = (guint)std::max<gint64>(200, remMs + 100);
+                return "";
+            }
+        }
         gint64 now = g_get_monotonic_time();
-        if (lastTryUs && now - lastTryUs < 5 * G_USEC_PER_SEC) return "";
+        if (lastTryUs && now - lastTryUs < 5 * G_USEC_PER_SEC) {
+            if (retryAfterMs) *retryAfterMs = (guint)std::max<gint64>(200, (5 * G_USEC_PER_SEC - (now - lastTryUs)) / 1000 + 100);
+            return "";
+        }
         lastTryUs = now;
         // the engine is started by ibus-daemon (a user service) without the session's X variables: fill in GNOME's
         if (!getenv("DISPLAY")) setenv("DISPLAY", ":0", 0);
@@ -403,6 +421,20 @@ static void launchHelper(const char* arg, const char* fallbackArg2 = nullptr) {
     launchSettings(arg, fallbackArg2);
 }
 
+static guint _appRetryTimer = 0;
+static void cancelAppRetry() { if (_appRetryTimer) { g_source_remove(_appRetryTimer); _appRetryTimer = 0; } }
+static void scheduleAppRetry(guint delayMs) {
+    if (!delayMs || _appRetryTimer || !_active) return;
+    _appRetryTimer = g_timeout_add(delayMs, [](gpointer) -> gboolean {
+        _appRetryTimer = 0;
+        if (!_active) return G_SOURCE_REMOVE;
+        std::string inst; guint againMs = 0;
+        std::string app = frontAppX11(&inst, &againMs);
+        if (app != core::appNow()) { core::focusChanged(app, inst); updateLangProp(_active); }
+        else if (app.empty() && againMs) scheduleAppRetry(againMs);
+        return G_SOURCE_REMOVE;
+    }, nullptr);
+}
 // ---- IBusEngine overrides --------------------------------------------------------------------------
 static unsigned flagsOf(guint state) { unsigned f = 0; if (state & IBUS_SHIFT_MASK) f |= core::F_SHIFT; if (state & IBUS_CONTROL_MASK) f |= core::F_CONTROL; if (state & IBUS_MOD1_MASK) f |= core::F_ALT; if (state & IBUS_SUPER_MASK) f |= core::F_WIN; if (state & IBUS_LOCK_MASK) f |= core::F_CAPS; return f; }
 static gboolean lightkey_process_key_event(IBusEngine* engine, guint keyval, guint keycode, guint state) {
@@ -423,8 +455,10 @@ static gboolean lightkey_process_key_event(IBusEngine* engine, guint keyval, gui
     guint purpose = 0, hints = 0; ibus_engine_get_content_type(engine, &purpose, &hints);
     if (purpose == IBUS_INPUT_PURPOSE_PASSWORD || purpose == IBUS_INPUT_PURPOSE_PIN) { core::otherKeyDown(); flushPre(); return FALSE; }
     if (_appPending) {   // X has moved its focus by now: the app may differ from focus_in's, also a Wayland app ("") after an X11 one
-        _appPending = false; std::string inst, app = frontAppX11(&inst);
+        _appPending = false; std::string inst; guint retryMs = 0;
+        std::string app = frontAppX11(&inst, &retryMs);
         if (app != core::appNow()) core::focusChanged(app, inst);
+        if (app.empty() && retryMs) scheduleAppRetry(retryMs);
     }
     MappedKey m = engineKey(keyval);
     // a key we don't model: one that types a character (KP_Add, EuroSign...) ends the word, or the next letter would
@@ -449,20 +483,23 @@ static gboolean lightkey_process_key_event(IBusEngine* engine, guint keyval, gui
 }
 static void lightkey_focus_in(IBusEngine* engine) {
     LightKeyEngine* e = (LightKeyEngine*)engine; _active = e; _surroundingSeen = false; _reportedCursor = -1; _pre.clear();
+    cancelAppRetry();
     ibus_engine_get_surrounding_text(engine, nullptr, nullptr, nullptr);   // asks this field to send its text (apps that can, do)
     ibus_engine_register_properties(engine, e->props);
     e->shown = 0; e->appShown->clear();   // the panel took the list again: send everything once
-    std::string inst, app = frontAppX11(&inst);
+    std::string inst; guint retryMs = 0;
+    std::string app = frontAppX11(&inst, &retryMs);
     core::focusChanged(app, inst);
     _appPending = true;
+    if (app.empty() && retryMs) scheduleAppRetry(retryMs);
     updateLangProp(e);
     commitPendingEmoji();
 }
-static void lightkey_focus_out(IBusEngine* engine) { _pre.clear(); core::click(); if (_active == (LightKeyEngine*)engine) _active = nullptr; }   // the app keeps the pre-edit (COMMIT mode)
+static void lightkey_focus_out(IBusEngine* engine) { _pre.clear(); core::click(); if (_active == (LightKeyEngine*)engine) { cancelAppRetry(); _active = nullptr; } }   // the app keeps the pre-edit (COMMIT mode)
 static void lightkey_reset(IBusEngine* engine) { if (!_pre.empty()) { _pre.clear(); core::click(); return; } if (g_get_monotonic_time() - _lastOutputUs < 300000) return; core::click(); }   // a reset with pre-edit: the app kept it (COMMIT mode) and the cursor moved   // a reset caused by our own key/commit is not a click
 static void lightkey_enable(IBusEngine* engine) { LightKeyEngine* e = (LightKeyEngine*)engine; e->enabled = TRUE; ibus_engine_get_surrounding_text(engine, nullptr, nullptr, nullptr); }
 static void lightkey_disable(IBusEngine* engine) {
-    ((LightKeyEngine*)engine)->enabled = FALSE; core::flushTypingLog();
+    ((LightKeyEngine*)engine)->enabled = FALSE; core::flushTypingLog(); core::flushSmartSwitchIfDirty();
 #ifdef __GLIBC__
     malloc_trim(0);
 #endif
@@ -488,7 +525,7 @@ static void lightkey_property_activate(IBusEngine* engine, const gchar* name, gu
 }
 static void lightkey_engine_finalize(GObject* obj) {
     LightKeyEngine* e = (LightKeyEngine*)obj;
-    if (_active == e) _active = nullptr;
+    if (_active == e) { cancelAppRetry(); _active = nullptr; }
     delete e->appShown; e->appShown = nullptr;
     for (IBusProperty** p : {&e->pLang, &e->pAuto, &e->pAppAuto, &e->pAppExcluded, &e->pOpen, &e->pGuide, &e->pFeedback, &e->pUpdate, &e->pAbout, &e->pLog})
         g_clear_object(p);
@@ -535,13 +572,16 @@ static void onSettingsChanged(GFileMonitor*, GFile* file, GFile*, GFileMonitorEv
 static gboolean onCrashCheck(gpointer) { if (!crash::pending().empty()) launchHelper("--crash-report"); return G_SOURCE_REMOVE; }
 static gboolean onFlush(gpointer) {
     core::flushTypingLog();
+    if (_lastKeyUs > 0 && g_get_monotonic_time() - _lastKeyUs >= 60 * G_USEC_PER_SEC) {
+        core::flushSmartSwitchIfDirty();   // persist lookup-only recency once idle, without rewriting on every Alt+Tab
 #ifdef __GLIBC__
-    // return freed heap pages once per idle period (after bursts such as settings reloads or .desktop lookups)
-    if (!_trimmedIdle && _lastKeyUs > 0 && g_get_monotonic_time() - _lastKeyUs >= 60 * G_USEC_PER_SEC) {
-        malloc_trim(0);
-        _trimmedIdle = true;
-    }
+        // return freed heap pages once per idle period (after bursts such as settings reloads or .desktop lookups)
+        if (!_trimmedIdle) {
+            malloc_trim(0);
+            _trimmedIdle = true;
+        }
 #endif
+    }
     return TRUE;
 }
 static void onBusDisconnected(IBusBus*, gpointer) { core::shutdown(); ibus_quit(); }
@@ -574,6 +614,8 @@ int main(int argc, char** argv) {
     g_timeout_add_seconds(10, onFlush, nullptr);
     g_timeout_add_seconds(8, onCrashCheck, nullptr);
     g_timeout_add_seconds(90, [](gpointer) -> gboolean { onUpdateTick(nullptr); g_timeout_add_seconds(3600, onUpdateTick, nullptr); return FALSE; }, nullptr);
+    g_unix_signal_add(SIGTERM, [](gpointer) -> gboolean { ibus_quit(); return G_SOURCE_REMOVE; }, nullptr);   // clean shutdown persists typing stats and smart-switch recency
+    g_unix_signal_add(SIGINT, [](gpointer) -> gboolean { ibus_quit(); return G_SOURCE_REMOVE; }, nullptr);
 #ifdef __GLIBC__
     malloc_trim(0);
 #endif

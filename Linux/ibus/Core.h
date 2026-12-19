@@ -39,6 +39,7 @@ void resetTyping();
 /// Types text into the focused app (the emoji picker's choice).
 void insertText(const std::u32string& text);
 void flushTypingLog(); void clearTypingLog(); std::string typingLogPath();
+void flushSmartSwitchIfDirty();     // persists lookup-only recency updates when dirty (idle, disable, shutdown)
 void setLanguageByUser(int lang); void setLanguageQuiet(int lang); void toggleLanguage(const char* via);
 int language();
 void setLanguageObserver(std::function<void(int)> f);

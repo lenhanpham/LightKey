@@ -19,15 +19,14 @@ static int crashReport() {
     std::vector<std::string> files = crash::pending();
     if (files.empty()) return 0;
     std::string report = files.front();
-    int seenBefore = prefs::getInt("CrashReportsSeenUntil", 0);
-    prefs::setInt("CrashReportsSeenUntil", (int)time(nullptr));   // handled, whatever the answer (an engine start while this waits doesn't ask again)
+    prefs::setInt("CrashReportsSeenUntil", (int)time(nullptr));   // handled, whatever the answer; never rolled back (another helper may advance it)
     if (prefs::getInt("CrashReportsAuto", 0)) { bg::sendReport(report); return 0; }
     if (bg::askWithNotification(report)) return 0;
-    // no notification server with actions: lightkey-settings asks with its dialog. It finds the same newest report and
-    // marks it handled itself, so it is pending again until then (lightkey-settings missing: asked after the next crash
-    // check, as when the engine couldn't start it)
-    prefs::setInt("CrashReportsSeenUntil", seenBefore);
-    gchar* argv[] = {(gchar*)"lightkey-settings", (gchar*)"--crash-report", (gchar*)"--dialog", nullptr};
+    // no notification server with actions: hand the exact selected report to lightkey-settings' dialog without rolling
+    // back CrashReportsSeenUntil (a rollback could clobber a newer helper's marker, and re-scanning could pick another report)
+    size_t sl = report.rfind('/');
+    std::string base = sl == std::string::npos ? report : report.substr(sl + 1);
+    gchar* argv[] = {(gchar*)"lightkey-settings", (gchar*)"--crash-report", (gchar*)"--dialog", (gchar*)"--report", (gchar*)base.c_str(), nullptr};
     return g_spawn_async(nullptr, argv, nullptr, G_SPAWN_SEARCH_PATH, nullptr, nullptr, nullptr, nullptr) ? 0 : 1;
 }
 
