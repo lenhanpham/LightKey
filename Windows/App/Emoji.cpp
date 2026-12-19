@@ -11,6 +11,7 @@
 #include <dwrite.h>
 #include <dwmapi.h>
 #include <windowsx.h>
+#include <commctrl.h>
 #include <algorithm>
 #include <cstdint>
 #include <cwchar>
@@ -515,7 +516,10 @@ static void paint() {
     float wx = tr.left - 10 - 10; float keyW = textWidth(L"Key", _fWordmark), lightW = textWidth(L"Light", _fWordmark);
     text(L"Key", _fWordmark, D2D1::RectF(wx - keyW, fy, wx, HEIGHT), _bBrand); wx -= keyW;
     text(L"Light", _fWordmark, D2D1::RectF(wx - lightW, fy, wx, HEIGHT), _bText); wx -= lightW + 5;
-    HICON icon = (HICON)LoadImageW(_inst, MAKEINTRESOURCEW(IDI_APP), IMAGE_ICON, 16, 16, LR_DEFAULTCOLOR);
+    HICON icon = nullptr;   // 16 DIP at the window's DPI, loaded at that exact pixel size so D2D never rescales it
+    int iconPx = (int)(16 * _dpi / 96.0f + 0.5f);
+    if (FAILED(LoadIconWithScaleDown(_inst, MAKEINTRESOURCEW(IDI_APP), iconPx, iconPx, &icon)) || !icon)
+        icon = (HICON)LoadImageW(_inst, MAKEINTRESOURCEW(IDI_APP), IMAGE_ICON, iconPx, iconPx, LR_DEFAULTCOLOR);
     if (icon) {   // the app icon through GDI on the same surface, after D2D is done with this frame
         ICONINFO ii; if (GetIconInfo(icon, &ii)) {
             BITMAP bm; GetObject(ii.hbmColor, sizeof(bm), &bm); std::vector<DWORD> px(bm.bmWidth * bm.bmHeight);
