@@ -661,7 +661,20 @@ static LRESULT CALLBACK proc(HWND h, UINT m, WPARAM w, LPARAM l) {
         return 0; }
     case WM_MOUSEWHEEL: { _scrollY -= GET_WHEEL_DELTA_WPARAM(w) / (float)WHEEL_DELTA * CELL; clampScroll(); InvalidateRect(h, nullptr, FALSE); return 0; }
     case WM_SETCURSOR: SetCursor(LoadCursor(nullptr, IDC_ARROW)); return TRUE;
-    case WM_DPICHANGED: _dpi = (float)HIWORD(w); dropGraphics(); return 0;
+    case WM_SIZE: dropGraphics(); return 0;
+    case WM_DPICHANGED: {
+        UINT newDpi = HIWORD(w);
+        if (newDpi) _dpi = (float)newDpi;
+        dropGraphics();
+        if (_open) {
+            float s = _dpi / 96.0f;
+            int nw = (int)(WIDTH * s + 0.5f), nh = (int)(HEIGHT * s + 0.5f);
+            const RECT* sug = (const RECT*)l;
+            SetWindowPos(h, nullptr, sug ? sug->left : 0, sug ? sug->top : 0, nw, nh,
+                         (sug ? 0 : SWP_NOMOVE) | SWP_NOZORDER | SWP_NOACTIVATE);
+            InvalidateRect(h, nullptr, FALSE);
+        }
+        return 0; }
     case WM_DESTROY: releaseGraphics(); _win = nullptr; return 0;
     }
     return DefWindowProcW(h, m, w, l);
@@ -675,6 +688,34 @@ static void prepare() {
     COLORREF border = RGB(214, 214, 218); DwmSetWindowAttribute(_win, 34 /* DWMWA_BORDER_COLOR */, &border, sizeof(border));
 }
 
+/// Effective DPI of the target monitor (GetDpiForMonitor from shcore.dll, falling back to GetDpiForWindow).
+/// Reading GetDpiForWindow(_win) before moving _win across monitors returns the OLD monitor's DPI and sizes the
+/// window wrong on mixed-DPI multi-monitor setups.
+static UINT monitorDpi(HMONITOR mon, HWND fallback) {
+    typedef HRESULT (WINAPI *GetDpiForMonitorFn)(HMONITOR, int, UINT*, UINT*);
+    static GetDpiForMonitorFn fn = nullptr;
+    static bool looked = false;
+    if (!looked) {
+        looked = true;
+        HMODULE sh = GetModuleHandleW(L"shcore.dll");
+        if (!sh) sh = LoadLibraryW(L"shcore.dll");
+        if (sh) fn = (GetDpiForMonitorFn)GetProcAddress(sh, "GetDpiForMonitor");
+    }
+    UINT dx = 0, dy = 0;
+    if (mon && fn && SUCCEEDED(fn(mon, 0 /* MDT_EFFECTIVE_DPI */, &dx, &dy)) && dx) return dx;
+    UINT d = fallback ? GetDpiForWindow(fallback) : 96;
+    return d ? d : 96;
+}
+static void placeOnMonitor(const RECT& a, UINT dpi, UINT flags) {
+    _dpi = (float)(dpi ? dpi : 96);
+    float s = _dpi / 96.0f;
+    int w = (int)(WIDTH * s + 0.5f), hgt = (int)(HEIGHT * s + 0.5f);
+    int x = (a.left + a.right) / 2 - w / 2, y = (a.top + a.bottom) / 2 - hgt / 2 - (int)((a.bottom - a.top) * 0.08);
+    if (x + w > a.right) x = a.right - w; if (x < a.left) x = a.left;
+    if (y + hgt > a.bottom) y = a.bottom - hgt; if (y < a.top) y = a.top;
+    SetWindowPos(_win, HWND_TOPMOST, x, y, w, hgt, flags);
+}
+
 void install(HINSTANCE inst) {
     _inst = inst;   // the index and popup are built on first open (the picker is off by default)
 }
@@ -686,11 +727,15 @@ void open() {
     resetModel(core::language() == 1);
     _flashIndex = -1; _closeHover = false; _trackingLeave = false;
     POINT p; GetCursorPos(&p); HMONITOR mon = MonitorFromPoint(p, MONITOR_DEFAULTTONEAREST); MONITORINFO mi = {sizeof(mi)}; GetMonitorInfoW(mon, &mi);
-    UINT dpi = GetDpiForWindow(_win); _dpi = (float)dpi; float s = dpi / 96.0f;
-    int w = (int)(WIDTH * s), hgt = (int)(HEIGHT * s); RECT a = mi.rcWork;
-    int x = (a.left + a.right) / 2 - w / 2, y = (a.top + a.bottom) / 2 - hgt / 2 - (int)((a.bottom - a.top) * 0.08);
+    UINT dpi = monitorDpi(mon, _win);
     dropGraphics();
-    SetWindowPos(_win, HWND_TOPMOST, x, y, w, hgt, SWP_NOACTIVATE | SWP_SHOWWINDOW);
+    placeOnMonitor(mi.rcWork, dpi, SWP_NOACTIVATE | SWP_SHOWWINDOW);
+    // If GetDpiForMonitor wasn't available and moving onto mon changed the window's DPI, re-size cleanly for the actual DPI
+    UINT actual = GetDpiForWindow(_win);
+    if (actual && actual != dpi) {
+        dropGraphics();
+        placeOnMonitor(mi.rcWork, actual, SWP_NOACTIVATE);
+    }
     core::setEmojiPickerOpen(true, _win); _open = true; _caret = true;
     KillTimer(_win, TIMER_UNLOAD);
     KillTimer(_win, TIMER_FLASH);
