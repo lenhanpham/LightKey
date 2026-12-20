@@ -59,7 +59,7 @@ endif()
 # The Arch .pkg.tar.zst is repacked from the .deb in CI (Linux/packaging/make-pacman.sh), not a CPack generator.
 set(CPACK_PACKAGE_NAME "lightkey")
 set(CPACK_PACKAGE_VERSION "${LIGHTKEY_VERSION}")
-set(CPACK_PACKAGE_CONTACT "Tony Dinh <patent@tdinh.me>")
+set(CPACK_PACKAGE_CONTACT "Le Nhan Pham <lenhanpham@github.com>")
 set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "LightKey - Vietnamese input (Telex) with automatic English/Vietnamese switching")
 set(CPACK_PACKAGE_HOMEPAGE_URL "https://lightkey.app")
 set(CPACK_PACKAGING_INSTALL_PREFIX "/usr")

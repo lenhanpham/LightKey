@@ -112,7 +112,7 @@ struct MainView: View {
                             if versionTaps >= 5 { versionTaps = 0; withAnimation { debugMenu.toggle() } }
                         }
                 } footer: {
-                    Text("LightKey được thiết kế và phát triển bởi Tony Dinh, dựa trên dự án mã nguồn mở OpenKey của Tuyen Mai. Mã nguồn mở theo giấy phép GPL-3.0.")
+                    Text("LightKey được phát triển bởi Le Nhan Pham dựa trên dự án ViKey của Tony Dinh, dựa trên dự án mã nguồn mở OpenKey của Tuyen Mai. Mã nguồn mở theo giấy phép GPL-3.0.")
                 }
             }
             // on a wide window (the open iPhone Duo, a phone on its side) the settings keep a readable column

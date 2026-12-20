@@ -47,10 +47,10 @@ def nav(lang, pre, other):
 def footer(lang, pre):
     t = T[lang]
     return f"""<footer class="foot"><div class="wrap cols">
-<div class="col"><p class="muted">© {YEAR} Tony Dinh</p></div>
+<div class="col"><p class="muted">© {YEAR} Le Nhan Pham</p></div>
 <div class="col"><h4>LightKey</h4><a href="{pre}/">{t["home"]}</a><a href="{pre}/#features">{t["features"]}</a><a href="{pre}/download">{t["download"]}</a><a href="{pre}/changelog">{t["changelog"]}</a></div>
 <div class="col"><h4>{t["support"]}</h4><a href="{pre}/faq">{t["faq_long"]}</a><a href="{pre}/feedback">{t["feedback"]}</a><a href="{GITHUB}/issues">{t["bugs"]}</a><a href="{pre}/privacy">{t["privacy"]}</a><a href="{pre}/acknowledgements">{t["ack"]}</a></div>
-<div class="col"><h4>{t["source"]}</h4><a href="{GITHUB}">GitHub</a><a href="{GITHUB}/blob/main/LICENSE">{t["license"]}</a><a href="https://x.com/tdinh_me">@tdinh_me</a></div>
+<div class="col"><h4>{t["source"]}</h4><a href="{GITHUB}">GitHub</a><a href="{GITHUB}/blob/main/LICENSE">{t["license"]}</a><a href="https://x.com/lenhanpham">@github_com</a></div>
 </div></footer>"""
 
 HEAD = """<!doctype html><html lang="{lang}"><head><meta charset="utf-8">

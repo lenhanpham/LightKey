@@ -57,7 +57,7 @@
     <string name="acknowledgements">Acknowledgements</string>
     <string name="send_feedback">Send feedback</string>
     <string name="version">Version</string>
-    <string name="footer">LightKey is designed and built by Tony Dinh, based on the open-source OpenKey project by Tuyen Mai. Open source under the GPL-3.0 license.</string>
+    <string name="footer">LightKey is developed by Le Nhan Pham, based on the open-source ViKey and OpenKey projects. Open source under the GPL-3.0 license.</string>
 
     <string name="onb_start">Get started</string>
     <string name="onb_continue">Continue</string>

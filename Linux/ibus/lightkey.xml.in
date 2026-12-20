@@ -4,7 +4,7 @@
   <description>LightKey - Vietnamese input with automatic English/Vietnamese switching</description>
   <exec>@CMAKE_INSTALL_FULL_LIBEXECDIR@/ibus-engine-lightkey --ibus</exec>
   <version>@LIGHTKEY_VERSION@</version>
-  <author>Tony Dinh</author>
+  <author>Le Nhan Pham</author>
   <license>GPL-3.0</license>
   <homepage>https://lightkey.app</homepage>
   <textdomain>lightkey</textdomain>
@@ -13,7 +13,7 @@
       <name>lightkey</name>
       <language>vi</language>
       <license>GPL-3.0</license>
-      <author>Tony Dinh</author>
+      <author>Le Nhan Pham</author>
       <icon>lightkey</icon>
       <layout>default</layout>
       <longname>LightKey</longname>
