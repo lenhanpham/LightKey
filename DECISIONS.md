@@ -9,7 +9,7 @@ Status values: **Shipped** (in a build Tony has), **Agreed** (decided, not built
 
 **Status:** Memory use was significantly reudced from 20 MB to 1MB, and fully tested on Windows
 
-**Question"** (2026-12-16): Why does ViKey uses quite significantly high amount of RAM (~20 MB) when it is running on Windows? Does it occupy the same high amount of RAM on Linux? The emoji workflow seems to be useless when users want to type more than one emoji icon at the same time. How to improve it? What is the best way to improve memory use and enhance emoji feature?
+**Question"** (2026-12-16): Why does ViKey use quite significantly high amount of RAM (~20 MB) when it is running on Windows? Does it occupy the same high amount of RAM on Linux? The emoji workflow seems to be useless when users want to type more than one emoji icon at the same time. How to improve it? What is the best way to improve memory use and enhance emoji feature?
 
 **Solutions**
 - The core structure of the program has been redesigned to split the main typing function and emoji feature into two different processes so that the long-time running core typing process will keep running in background without using significantly high amount of RAM. The less frequently used emoji function is designed to run in an independent process and only takes memory when it is activated and run.
