@@ -11,6 +11,8 @@
 #include <string>
 #include <algorithm>
 #include <cstdio>
+#include <cstdint>
+#include <cstring>
 #include <ctime>
 #include <mutex>
 #include <thread>
@@ -25,7 +27,17 @@ int vAutoSwitchByTyping = 1, vPerformLayoutCompat = 0;
 // Emoji picker (Settings.cpp): its hotkey (0 = off); while it is open keys go to the picker, not the engine (Windows' own shortcuts and media keys excepted)
 static int vEmojiHotkey = 0;
 static volatile bool vEmojiOpen = false;
+static volatile bool vEmojiClosing = false;   // dismissal requested; cleared when helper confirms close
 static HWND vEmojiWindow = nullptr;
+
+static void requestCloseEmojiPicker() {
+    HWND w = vEmojiWindow;
+    if (!w) { vEmojiOpen = false; vEmojiClosing = false; return; }
+    if (!IsWindow(w)) { vEmojiOpen = false; vEmojiClosing = false; vEmojiWindow = nullptr; return; }
+    // Stop routing search keys immediately once the close post succeeds, while keeping vEmojiWindow until the helper
+    // confirms close so a failed post (or a still-visible popup) can be retried on the next outside click.
+    if (PostMessageW(w, WM_APP + 11, 0, 0)) vEmojiClosing = true;
+}
 
 namespace lightkey { namespace core {
 
@@ -347,7 +359,7 @@ void onForegroundChanged() {
     // is it excluded now, and which auto switch setting applies (it can differ per app)
     UpdateFrontExcluded();
     // another window came to the front while the picker was open: close it so emojis never go into the wrong app
-    if (vEmojiOpen && vEmojiWindow) { vEmojiOpen = false; PostMessageW(vEmojiWindow, WM_APP + 11, 0, 0); }
+    if (vEmojiWindow && (vEmojiOpen || vEmojiClosing)) requestCloseEmojiPicker();
     if (!AutoSwitchPaused()) vAutoSwitchByTyping = AutoSwitchForApp(_frontApp);
     if (vUseSmartSwitchKey && !_frontExcluded) ApplySmartSwitch();   // no language memory inside an excluded app
     startNewSession();
@@ -531,7 +543,7 @@ static std::function<void()> _emojiHandler;
 void setEmojiHotkeyHandler(std::function<void()> f) { _emojiHandler = f; }
 void setEmojiPickerOpen(bool open, HWND picker) {
     if (_uiHelperMode) { if (HWND t = trayWindow()) SendMessageW(t, WM_LIGHTKEY_EMOJI_STATE, open ? 1 : 0, (LPARAM)picker); return; }
-    vEmojiWindow = picker; vEmojiOpen = open;
+    vEmojiWindow = open ? picker : nullptr; vEmojiClosing = false; vEmojiOpen = open;
 }
 /// Windows' own shortcuts while the picker is open: Win+D, Alt+Tab, Alt+F4, Ctrl+Esc (Alt+Backspace deletes a search
 /// word, Ctrl+Alt is AltGr). The picker keeps every other key, like the Mac's panel.
@@ -546,14 +558,20 @@ void resetTyping() {
     if (_uiHelperMode) { if (HWND t = trayWindow()) PostMessageW(t, WM_LIGHTKEY_RESET_TYPING, 0, 0); return; }
     ResetEnglishWord(true); _autoFixUndo.active = false; startNewSession();
 }
-void insertText(const std::wstring& text) {
+bool insertText(const std::wstring& text, HWND target) {
     if (_uiHelperMode) {
         if (HWND t = trayWindow()) {
-            COPYDATASTRUCT cds = { COPYDATA_INSERT_TEXT, (DWORD)(text.size() * sizeof(wchar_t)), (void*)text.data() };
-            SendMessageW(t, WM_COPYDATA, 0, (LPARAM)&cds);
+            uint64_t rawTarget = (uint64_t)(uintptr_t)target;
+            std::vector<BYTE> payload(sizeof(rawTarget) + text.size() * sizeof(wchar_t));
+            memcpy(payload.data(), &rawTarget, sizeof(rawTarget));
+            if (!text.empty()) memcpy(payload.data() + sizeof(rawTarget), text.data(), text.size() * sizeof(wchar_t));
+            COPYDATASTRUCT cds = { COPYDATA_INSERT_TEXT, (DWORD)payload.size(), payload.data() };
+            return SendMessageW(t, WM_COPYDATA, 0, (LPARAM)&cds) != 0;
         }
-        return;
+        return false;
     }
+    // Enforce destination at insertion: reject an in-flight emoji if the picker is closing or focus moved to another app.
+    if (target && (!vEmojiOpen || vEmojiClosing || GetForegroundWindow() != target)) return false;
     resetTyping();
     // Bounded chunks so _batch never balloons, without splitting UTF-16 surrogate pairs.
     size_t i = 0;
@@ -564,6 +582,7 @@ void insertText(const std::wstring& text) {
         flushBatch();
         i += n;
     }
+    return true;
 }
 
 // ---- Auto switch helpers (same as LightKeyCore.mm) ---------------------------------------------
@@ -745,10 +764,13 @@ static LRESULT CALLBACK keyboardHook(int nCode, WPARAM wParam, LPARAM lParam) {
     if (k->vkCode != _emojiVk) _emojiVk = 0;
     // while open, the picker reads the keys it uses for its search (it does its own Telex reading); the app in front keeps
     // its cursor. Characters sent by other tools (VK_PACKET) go to it as characters.
-    if (vEmojiOpen && vEmojiWindow) {
+    if (vEmojiOpen && !vEmojiClosing && vEmojiWindow) {
         if (k->vkCode == VK_PACKET) { PostMessageW(vEmojiWindow, WM_APP + 12, k->scanCode, 0); return 1; }
-        if (windowsShortcut(k->vkCode, _flag)) { vEmojiOpen = false; PostMessageW(vEmojiWindow, WM_APP + 11, 0, 0); }   // closes it (closed now: the next key goes to the app) and goes on as usual
-        else if (!deviceKey(k->vkCode)) { PostMessageW(vEmojiWindow, WM_APP + 10, k->vkCode, (LPARAM)_flag); return 1; }
+        if (windowsShortcut(k->vkCode, _flag)) { requestCloseEmojiPicker(); }   // stops routing keys and goes on as usual
+        else if (!deviceKey(k->vkCode)) {
+            if (PostMessageW(vEmojiWindow, WM_APP + 10, k->vkCode, (LPARAM)_flag)) return 1;
+            if (!IsWindow(vEmojiWindow)) { vEmojiOpen = false; vEmojiClosing = false; vEmojiWindow = nullptr; }
+        }
     }
     if (_keycode == KEY_EMPTY) {   // F-keys, media keys...: not ours. A key typing a character still ends the word.
         cancelModifierHotkey();   // Ctrl+Shift+F5, Ctrl+Shift+numpad +: releasing Ctrl+Shift afterwards isn't the hotkey
@@ -808,9 +830,14 @@ static LRESULT CALLBACK keyboardHook(int nCode, WPARAM wParam, LPARAM lParam) {
 static LRESULT CALLBACK mouseHook(int nCode, WPARAM wParam, LPARAM lParam) {
     if (nCode == HC_ACTION && (wParam == WM_LBUTTONDOWN || wParam == WM_RBUTTONDOWN || wParam == WM_MBUTTONDOWN)) {
         site::noteInput();   // a click can focus a field or switch the tab: the worker polls again
-        if (vEmojiOpen && vEmojiWindow) {   // a click outside the picker closes it (the picker never takes the focus)
-            RECT r; GetWindowRect(vEmojiWindow, &r); POINT p = ((MSLLHOOKSTRUCT*)lParam)->pt;
-            if (!PtInRect(&r, p)) { vEmojiOpen = false; PostMessageW(vEmojiWindow, WM_APP + 11, 0, 0); }
+        if (vEmojiWindow && (vEmojiOpen || vEmojiClosing)) {   // a click outside the picker closes it (retries if an earlier post failed)
+            RECT r;
+            if (!GetWindowRect(vEmojiWindow, &r)) {
+                if (!IsWindow(vEmojiWindow)) { vEmojiOpen = false; vEmojiClosing = false; vEmojiWindow = nullptr; }
+            } else {
+                POINT p = ((MSLLHOOKSTRUCT*)lParam)->pt;
+                if (!PtInRect(&r, p)) requestCloseEmojiPicker();
+            }
         }
         cancelModifierHotkey();   // Ctrl+Shift-click: the modifiers were for the click, so releasing them isn't the Ctrl+Shift hotkey
         _hotkeyVk = 0; _emojiVk = 0;   // a missed key-up (focus change, lock screen) must not swallow the next Alt+Z

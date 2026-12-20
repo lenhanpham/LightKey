@@ -980,6 +980,7 @@ static void afterHotkeyChange() {
 // ---- acknowledgements (AcknowledgementsView.swift; App/Model/Acknowledgements.swift minus Sparkle) ----------------
 struct Credit { const wchar_t* name; const wchar_t* by; const wchar_t* license; const wchar_t* url; };
 static const Credit ACK_CODE[] = {
+    {L"ViKey", L"Tony Dinh", L"GPL-3.0", L"https://github.com/tonyminibot/Vikey"},
     {L"OpenKey", L"Tuyen Mai", L"GPL-3.0", L"https://github.com/tuyenvm/OpenKey"},
     {L"TweetNaCl", L"Daniel J. Bernstein et al.", L"public domain", L"https://tweetnacl.cr.yp.to"},
     {L"Inno Setup", L"Jordan Russell, Martijn Laan", L"Inno Setup License", L"https://jrsoftware.org/isinfo.php"},

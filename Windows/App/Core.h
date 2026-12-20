@@ -39,7 +39,8 @@ void setEmojiPickerOpen(bool open, HWND picker);
 /// Forget the word being typed (the cursor moved to another field without a click).
 void resetTyping();
 /// Types text into the focused app (KEYEVENTF_UNICODE; surrogate pairs for astral emoji).
-void insertText(const std::wstring& text);
+/// When target is non-null, refuses to insert if target is no longer the foreground window or the picker is closing.
+bool insertText(const std::wstring& text, HWND target = nullptr);
 
 // Typing log
 std::wstring typingLogPath();

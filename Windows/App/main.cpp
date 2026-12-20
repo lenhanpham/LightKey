@@ -7,6 +7,8 @@
 #include <string>
 #include <vector>
 #include <ctime>
+#include <cstdint>
+#include <cstring>
 #include <cmath>
 #include <algorithm>
 #include <windowsx.h>
@@ -386,12 +388,17 @@ static LRESULT CALLBACK wndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
     case core::WM_LIGHTKEY_EMOJI_STATE: core::setEmojiPickerOpen(wp != 0, (HWND)lp); return 0;
     case WM_COPYDATA: {
         const COPYDATASTRUCT* cds = (const COPYDATASTRUCT*)lp;
-        static const DWORD kMaxCopyDataBytes = 256 * sizeof(wchar_t);   // emoji / short text insertion only
+        static const DWORD kHeaderBytes = sizeof(uint64_t);
+        static const DWORD kMaxTextBytes = 256 * sizeof(wchar_t);   // emoji / short text insertion only
         if (cds && cds->dwData == core::COPYDATA_INSERT_TEXT && cds->lpData &&
-            cds->cbData > 0 && cds->cbData <= kMaxCopyDataBytes && (cds->cbData % sizeof(wchar_t)) == 0) {
-            std::wstring text((const wchar_t*)cds->lpData, cds->cbData / sizeof(wchar_t));
-            core::insertText(text);
-            return 1;
+            cds->cbData > kHeaderBytes && cds->cbData <= kHeaderBytes + kMaxTextBytes &&
+            ((cds->cbData - kHeaderBytes) % sizeof(wchar_t)) == 0) {
+            uint64_t rawTarget = 0;
+            memcpy(&rawTarget, cds->lpData, kHeaderBytes);
+            HWND target = (HWND)(uintptr_t)rawTarget;
+            const wchar_t* chars = (const wchar_t*)((const BYTE*)cds->lpData + kHeaderBytes);
+            std::wstring text(chars, (cds->cbData - kHeaderBytes) / sizeof(wchar_t));
+            return core::insertText(text, target) ? 1 : 0;
         }
         return 0;
     }
