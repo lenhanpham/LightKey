@@ -624,8 +624,8 @@ void buildAcknowledgements(GtkApplication* app) { presentAlone(app, acknowledgem
 static void buildAbout(GtkApplication* app) {
     AdwDialog* d = adw_about_dialog_new();
     adw_about_dialog_set_application_name(ADW_ABOUT_DIALOG(d), "LightKey"); adw_about_dialog_set_application_icon(ADW_ABOUT_DIALOG(d), "lightkey"); adw_about_dialog_set_version(ADW_ABOUT_DIALOG(d), LIGHTKEY_VERSION);
-    adw_about_dialog_set_developer_name(ADW_ABOUT_DIALOG(d), "Tony Dinh"); adw_about_dialog_set_website(ADW_ABOUT_DIALOG(d), "https://lightkey.app"); adw_about_dialog_set_license_type(ADW_ABOUT_DIALOG(d), GTK_LICENSE_GPL_3_0);
-    adw_about_dialog_set_comments(ADW_ABOUT_DIALOG(d), "Gõ tiếng Việt, tự chuyển Anh/Việt cho bạn.\nDựa trên OpenKey của Tuyen Mai (GPL-3.0).");
+    adw_about_dialog_set_developer_name(ADW_ABOUT_DIALOG(d), "Le Nhan Pham"); adw_about_dialog_set_website(ADW_ABOUT_DIALOG(d), "https://lightkey.app"); adw_about_dialog_set_license_type(ADW_ABOUT_DIALOG(d), GTK_LICENSE_GPL_3_0);
+    adw_about_dialog_set_comments(ADW_ABOUT_DIALOG(d), "Gõ tiếng Việt, tự chuyển Anh/Việt cho bạn.\nDựa trên OpenKey và ViKey (GPL-3.0).");
     adw_about_dialog_add_link(ADW_ABOUT_DIALOG(d), "Ghi nhận", "lightkey:acknowledgements");
     g_signal_connect(d, "activate-link", G_CALLBACK(+[](AdwAboutDialog* d, const char* uri, gpointer) -> gboolean {
         if (strcmp(uri, "lightkey:acknowledgements")) return FALSE;

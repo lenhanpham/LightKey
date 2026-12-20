@@ -603,8 +603,8 @@ int main(int argc, char** argv) {
     ibus_factory_add_engine(factory, "lightkey", LIGHTKEY_TYPE_ENGINE);
     if (ibusMode) ibus_bus_request_name(_bus, "org.freedesktop.IBus.LightKey", 0);
     else {   // run by hand (development): register the component ourselves
-        IBusComponent* c = ibus_component_new("org.freedesktop.IBus.LightKey", "LightKey", LIGHTKEY_VERSION, "GPL-3.0", "Tony Dinh", "https://lightkey.app", "", "ibus-lightkey");
-        ibus_component_add_engine(c, ibus_engine_desc_new("lightkey", "LightKey", "LightKey - Gõ tiếng Việt, tự chuyển Anh/Việt", "vi", "GPL-3.0", "Tony Dinh", "lightkey", "us"));
+        IBusComponent* c = ibus_component_new("org.freedesktop.IBus.LightKey", "LightKey", LIGHTKEY_VERSION, "GPL-3.0", "Le Nhan Pham", "https://lightkey.app", "", "ibus-lightkey");
+        ibus_component_add_engine(c, ibus_engine_desc_new("lightkey", "LightKey", "LightKey - Gõ tiếng Việt, tự chuyển Anh/Việt", "vi", "GPL-3.0", "Le Nhan Pham", "lightkey", "us"));
         ibus_bus_register_component(_bus, c);
     }
     GFile* dir = g_file_new_for_path(prefs::configDir().c_str()); g_mkdir_with_parents(prefs::configDir().c_str(), 0700);

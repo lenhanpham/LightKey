@@ -15,11 +15,11 @@ BEGIN
   BEGIN
     BLOCK "040904b0"
     BEGIN
-      VALUE "CompanyName", "Tony Dinh"
+      VALUE "CompanyName", "Le Nhan Pham"
       VALUE "FileDescription", "LightKey - Vietnamese typing"
       VALUE "FileVersion", LIGHTKEY_VERSION
       VALUE "InternalName", "LightKey"
-      VALUE "LegalCopyright", "GPL-3.0. Based on OpenKey by Tuyen Mai."
+      VALUE "LegalCopyright", "GPL-3.0. Based on Tony Dinh ViKey and Tuyen Mai OpenKey."
       VALUE "OriginalFilename", "LightKey.exe"
       VALUE "ProductName", "LightKey"
       VALUE "ProductVersion", LIGHTKEY_VERSION

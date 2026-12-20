@@ -147,8 +147,9 @@ enum AboutPanel {
             if let link { attrs[.link] = URL(string: link) }
             credits.append(NSAttributedString(string: text, attributes: attrs))
         }
-        add("Tony Dinh\n")
+        add("Le Nhan Pham\n")
         add("Dựa trên ")
+        add("ViKey", link: "https://github.com/tonyminibot/Vikey")
         add("OpenKey", link: "https://github.com/tuyenvm/OpenKey")
         add(" của Tuyen Mai\nMã nguồn mở theo giấy phép GPL-3.0\n\n")
         add("lightkey.app", link: "https://lightkey.app")
