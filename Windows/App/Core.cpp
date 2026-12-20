@@ -528,9 +528,9 @@ void setLanguageByUser(int lang) {
     PauseAutoSwitchAfterManual(); _autoFixUndo.active = false; ResetEnglishWord(true);
     vLanguage = lang; TLManual("menu", vLanguage); VKLanguageChanged(true); startNewSession();
 }
-void setLanguageQuiet(int lang) {
+void setLanguageQuiet(int lang, bool rememberForContext) {
     _autoFixUndo.active = false; ResetEnglishWord(true); _autoPauseUntil = 0; vAutoSwitchByTyping = AutoSwitchForApp(_frontApp);
-    vLanguage = lang ? 1 : 0; VKLanguageChanged(false); startNewSession();
+    vLanguage = lang ? 1 : 0; VKLanguageChanged(rememberForContext); startNewSession();
 }
 int language() {
     if (_uiHelperMode) { HWND t = trayWindow(); return t ? (int)SendMessageW(t, WM_LIGHTKEY_GETLANG, 0, 0) : (prefs::getInt(L"InputMethod", 1) ? 1 : 0); }
