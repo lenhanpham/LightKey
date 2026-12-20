@@ -415,7 +415,7 @@ static void resetModel(bool vietnamese) {
 }
 
 // ---- the popup --------------------------------------------------------------------------------------
-static HINSTANCE _inst; static HWND _win; static bool _open = false; static bool _caret = true;
+static HINSTANCE _inst; static HWND _win; static HWND _targetWin = nullptr; static bool _open = false; static bool _caret = true;
 static bool _closeHover = false; static bool _trackingLeave = false;
 static ID2D1Factory* _d2d; static IDWriteFactory* _dw; static ID2D1HwndRenderTarget* _rt;
 static IDWriteTextFormat *_fSearch, *_fHeader, *_fFooter, *_fEmoji, *_fEmojiFooter, *_fTone, *_fWordmark, *_fBadge, *_fEmpty;
@@ -570,10 +570,13 @@ static void paint() {
 }
 
 static void choose(const Emoji* e) {
-    if (!e) return;
+    if (!e || !_open) return;
+    // Skip insertion if focus moved to another window (e.g. a queued Enter running before WM_APP+11); LightKeyTray
+    // also enforces the same destination check right before SendInput.
+    if (_targetWin && GetForegroundWindow() != _targetWin) { close(); return; }
     std::wstring t = e->withSkin(_tone), ch = e->ch;
+    if (!core::insertText(t, _targetWin)) { close(); return; }
     usageRecord(ch);
-    core::insertText(t);
     // Keep the window open so the user can insert multiple emojis in a row (dismiss via ×, click outside, Esc, Ctrl+W,
     // or the emoji hotkey). Frequently Used stays frozen until the next open so rows never jump under the cursor;
     // highlighting any search query lets typing start a new search immediately while clicks/arrows keep the current results.
@@ -726,6 +729,7 @@ void open() {
     loadIndex(); prepare(); if (!_win) return;
     resetModel(core::language() == 1);
     _flashIndex = -1; _closeHover = false; _trackingLeave = false;
+    _targetWin = GetForegroundWindow();   // remember the destination window; choose() and LightKeyTray both enforce it
     POINT p; GetCursorPos(&p); HMONITOR mon = MonitorFromPoint(p, MONITOR_DEFAULTTONEAREST); MONITORINFO mi = {sizeof(mi)}; GetMonitorInfoW(mon, &mi);
     UINT dpi = monitorDpi(mon, _win);
     dropGraphics();
@@ -744,7 +748,7 @@ void open() {
 }
 void close() {
     if (!_open) return;
-    _open = false; _flashIndex = -1; _closeHover = false; _trackingLeave = false;
+    _open = false; _targetWin = nullptr; _flashIndex = -1; _closeHover = false; _trackingLeave = false;
     core::setEmojiPickerOpen(false, nullptr);
     if (_win) {
         KillTimer(_win, TIMER_CARET);
