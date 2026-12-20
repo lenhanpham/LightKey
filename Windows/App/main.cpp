@@ -39,9 +39,11 @@ static const UINT TIMER_FLUSH = 1;
 static const UINT TIMER_TRIM = 2;
 static const UINT TIMER_UPDATE_STARTUP = 3;
 static const UINT TIMER_UPDATE_HOURLY = 4;
-static const UINT TIMER_TRAY_CLICK = 5;
 static const UINT TIMER_IDLE = 6;   // every minute: trims once per idle period
-static bool _trayClickPending = false;
+static bool _trayRevertPending = false;   // single-click toggles immediately; a double-click reverts that click's toggle
+static int _trayRevertLang = 1;
+static ULONGLONG _trayClickTick = 0;
+static bool _inTrayClick = false;
 static bool _ignoreNextTrayLButtonUp = false;
 enum { UI_SETTINGS = 1, UI_FIRSTRUN = 2, UI_ABOUT = 3, UI_GUIDE = 4, UI_LOG = 5, UI_EMOJI = 6 };
 enum { ID_VIET = 100, ID_ENG, ID_SETTINGS, ID_AUTOSWITCH, ID_UPDATE, ID_LOGTOGGLE, ID_LOG, ID_ABOUT, ID_QUIT, ID_FEEDBACK, ID_GUIDE, ID_AUTOSWITCH_APP };
@@ -338,26 +340,33 @@ static LRESULT CALLBACK wndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
     if (WM_TASKBARCREATED && msg == WM_TASKBARCREATED) { Shell_NotifyIconW(NIM_ADD, &_nid); return 0; }   // put the icon back (_nid has the current one)
     switch (msg) {
     case WM_TRAY:
-        if (LOWORD(lp) == WM_LBUTTONUP) {
+        if (LOWORD(lp) == WM_LBUTTONDOWN) {
+            _ignoreNextTrayLButtonUp = false;   // a new click always starts with LBUTTONDOWN (clears any stale flag if a previous dblclick released off the icon)
+        } else if (LOWORD(lp) == WM_LBUTTONUP) {
             if (_ignoreNextTrayLButtonUp) {
                 _ignoreNextTrayLButtonUp = false;
             } else {
-                if (_trayClickPending) {
-                    KillTimer(h, TIMER_TRAY_CLICK);
-                    _trayClickPending = false;
-                    core::setLanguageByUser(!core::language());   // complete earlier independent click before scheduling the next
-                }
-                if (SetTimer(h, TIMER_TRAY_CLICK, GetDoubleClickTime(), nullptr)) _trayClickPending = true;   // wait to distinguish single-click from double-click
-                else core::setLanguageByUser(!core::language());
+                // Toggle immediately (0 ms delay) instead of waiting GetDoubleClickTime() (500 ms); if a double-click
+                // follows, WM_LBUTTONDBLCLK opens Settings and quietly reverts this toggle.
+                int prev = core::language();
+                _inTrayClick = true;
+                core::setLanguageByUser(!prev);
+                _inTrayClick = false;
+                _trayRevertPending = true;
+                _trayRevertLang = prev;
+                _trayClickTick = GetTickCount64();
             }
         } else if (LOWORD(lp) == WM_LBUTTONDBLCLK) {
-            KillTimer(h, TIMER_TRAY_CLICK);
-            _trayClickPending = false;
             _ignoreNextTrayLButtonUp = true;   // swallow the trailing WM_LBUTTONUP of the double-click
+            if (_trayRevertPending && (GetTickCount64() - _trayClickTick <= (ULONGLONG)GetDoubleClickTime() + 100)) {
+                _trayRevertPending = false;
+                if (core::language() != _trayRevertLang) core::setLanguageQuiet(_trayRevertLang, true);
+            } else {
+                _trayRevertPending = false;
+            }
             launchUiHelper(UI_SETTINGS);
         } else if (LOWORD(lp) == WM_RBUTTONUP || LOWORD(lp) == WM_CONTEXTMENU) {
-            KillTimer(h, TIMER_TRAY_CLICK);
-            _trayClickPending = false;
+            _trayRevertPending = false;
             showMenu();
         }
         return 0;
@@ -409,10 +418,6 @@ static LRESULT CALLBACK wndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
         else if (wp == TIMER_UPDATE_STARTUP) { KillTimer(h, TIMER_UPDATE_STARTUP); checkDailyUpdateDue(); }
         else if (wp == TIMER_UPDATE_HOURLY) checkDailyUpdateDue();
         else if (wp == TIMER_IDLE) checkIdle();
-        else if (wp == TIMER_TRAY_CLICK) {
-            KillTimer(h, TIMER_TRAY_CLICK);
-            if (_trayClickPending) { _trayClickPending = false; core::setLanguageByUser(!core::language()); }
-        }
         return 0;
     case site::WM_SITE: {
         HWND w; std::wstring host = site::lastHost(&w); if (w == GetForegroundWindow()) core::onSiteChanged(host);
@@ -480,6 +485,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR cmdLine, int) {
     wcscpy_s(_nid.szTip, L"LightKey");
     Shell_NotifyIconW(NIM_ADD, &_nid);
     lightkey::core::setLanguageObserver([](int lang) {
+        if (!_inTrayClick) _trayRevertPending = false;   // another source changed language: a later dblclick shouldn't revert it
         updateTray(lang);
         scheduleTrim(10000);   // after a switch (the first one loads the sound): SetTimer just restarts the countdown
         if (HWND uih = FindWindowW(L"LightKeyUIHelper", nullptr))
