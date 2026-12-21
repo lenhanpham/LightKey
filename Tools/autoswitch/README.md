@@ -38,5 +38,5 @@ Tools/autoswitch/check.sh update     # accept the current behavior after reviewi
 EXTRA="-DAS_VN_FLOOR=30" Tools/autoswitch/check.sh   # try a tweak without editing code
 ```
 
-- `rules/rules.tsv`: every decided rule with tagged cases (see DECISIONS.md).
+- `rules/rules.tsv`: every decided rule with tagged cases (see HISTORY.md).
 - `rules/golden/`: snapshots of typing the chat corpus (with and without typos), every syllable in Vietnamese mode, and the metrics.

@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Every decision in DECISIONS.md has a test (a tagged case, or a test named in decisions.tsv), or says why not.
+"""Every decision in HISTORY.md has a test (a tagged case, or a test named in decisions.tsv), or says why not.
 Prints "decisions with tests: N/M (open K)"; exits 1 when a decision is in neither, or a named test is missing."""
 import os, re, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.join(HERE, '..', '..', '..')
-decisions = [(int(n), t) for n, t in re.findall(r'^## (\d+)\. (.*)$', open(os.path.join(ROOT, 'DECISIONS.md'), encoding='utf-8').read(), re.M)]
+decisions = [(int(n), t) for n, t in re.findall(r'^## (\d+)\. (.*)$', open(os.path.join(ROOT, 'HISTORY.md'), encoding='utf-8').read(), re.M)]
 tagged = set()
 for f in os.listdir(HERE):
     if not f.endswith('.tsv') or f == 'decisions.tsv': continue

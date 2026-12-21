@@ -67,7 +67,7 @@ Every typing rule is locked down by tests: rule-tagged cases, golden snapshots o
 Tools/autoswitch/check.sh
 ```
 
-See [DECISIONS.md](DECISIONS.md) for every rule and why it exists.
+See [HISTORY.md](HISTORY.md) for every rule and why it exists.
 
 ## Contributing
 

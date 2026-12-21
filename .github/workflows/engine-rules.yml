@@ -1,5 +1,5 @@
 name: Engine rules
-# Locks down the typing engine: every decided rule (DECISIONS.md) has tagged test cases,
+# Locks down the typing engine: every decided rule (HISTORY.md) has tagged test cases,
 # plus golden snapshots of typing a mixed Vietnamese/English corpus and every syllable.
 on:
   push:
