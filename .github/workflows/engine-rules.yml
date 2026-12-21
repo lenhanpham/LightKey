@@ -4,7 +4,13 @@ name: Engine rules
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - 'README.md'
+      - '**.md'
   pull_request:
+    paths-ignore:
+      - 'README.md'
+      - '**.md'
 # Cancels any in-progress run if you push a newer commit to the same PR/branch
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
