@@ -50,7 +50,7 @@ No reproduction label is added when no attempt was made, for example when it nee
 ## Pull requests
 
 1. Add the `area:` labels and `correctness` or `taste`.
-2. Review the diff: correctness, edge cases, consistency with [DECISIONS.md](DECISIONS.md) and the platform code,
+2. Review the diff: correctness, edge cases, consistency with [HISTORY.md](HISTORY.md) and the platform code,
    and anything security-sensitive (`.github/`, `Tools/release/`, signing, the updater, code that downloads or
    runs other code). Then approve, comment, or request changes.
 3. A PR that adds a feature or changes behaviour (what is typed, when auto switch triggers, what the app shows)

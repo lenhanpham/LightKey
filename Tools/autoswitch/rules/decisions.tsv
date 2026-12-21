@@ -1,46 +1,7 @@
-# Every decision in DECISIONS.md has a test, or says why it has none (decisions.py; check.sh runs it).
+# Every decision in HISTORY.md has a test, or says why it has none (decisions.py; check.sh runs it).
 # Decisions with cases tagged D<n> in rules.tsv, telex_simple*.tsv or reported.tsv need no row here.
 # decision	kind	what
 #   test: the tests that lock it, as path::text found in that file (repo-relative), separated by " ; "
 #   none: no typing behavior to test (process, website, rejected or not built)
 #   open: behavior without an automated test yet (counted; the scorecard shows them)
-D1	open	Mac event tap that stops until a restart: app-level (LightKeyCore.mm), needs a live Mac test
-D2	none	process: which parts of upstream PR #333 to take
-D3	open	per-website language memory: Mac app-level (off by default since D15)
-D4	none	rejected
-D7	none	typing log, a debug tool
-D11	none	website, open-source release, window size
-D12	none	typing log opt-in and the About window: settings UI, no typing behavior
-D15	open	per-site memory off by default, (?) help on every option: app settings defaults
-D16	none	auto update (Sparkle): checked by hand on each release
-D21	open	pause auto switch 5 s after a manual switch: app-level timer on each platform (Mac, Windows, Linux, Android)
-D24	test	Tools/autoswitch/check.sh::driver/bench ; iOS/Tests/KeyboardPerformanceTests.swift::func test
-D25	test	Tools/autoswitch/check.sh::touch/touchsim ; iOS/Tests/KeyboardPerformanceTests.swift::testFatFingerPicksLikelyLetterAtBorder
-D26	test	Tools/autoswitch/check.sh::touch/typoeval ; iOS/Tests/KeyboardPerformanceTests.swift::testAutoCorrectAtSpaceAndBackspaceUndo
-D29	none	process: tuning set vs locked test set
-D31	none	website and brand
-D32	test	Tools/autoswitch/check.sh::driver/undo_test ; Windows/Tests/cases.tsv::undo_then_continue_D32
-D36	test	Windows/Tests/cases.tsv::undo_backspace
-D37	none	tried, not shipped
-D38	test	Linux/Tests/cases-linux.tsv::
-D43	test	Android/Tests/livetest.py::Windows", "Tests", "cases.tsv
-D44	test	Windows/Tests/cases.tsv::undo_same_word_D32
-D45	test	Linux/Tests/livetest.py::cases
-D46	none	decided not to build
-D54	open	Linux pre-edit in apps that never report the surrounding text: needs a live Linux test
-D55	none	packaging (Arch Linux)
-D59	test	iOS/Tests/KeyboardSystemParityTests.swift::testColonAndSemicolonStay
-D61	test	Tools/autoswitch/driver/undo_test.cpp::booj source vaay <, ; Windows/Tests/cases.tsv::late_comma_keeps_fix_D61 ; Linux/Tests/cases-linux.tsv::late_comma_keeps_fix_D61 ; Tools/autoswitch/sim/rtsim.cpp::late-punct
-D63	test	iOS/Tests/SuggestLMTests.swift::testTwoKeySlipIsFixed ; iOS/Tests/SuggestLMTests.swift::testRealWordsAndShortWordsStay
-D64	test	iOS/Tests/KeyboardPerformanceTests.swift::testOpeningReadsNoModelFiles ; iOS/Tests/KeyboardPerformanceTests.swift::testOpeningTime
-D65	test	iOS/Tests/KeyboardPerformanceTests.swift::testSpaceAfterAFinishedWord ; iOS/Tests/KeyboardPerformanceTests.swift::testEnglishMidWordTouchFollowsTheSentence ; iOS/Tests/KeyboardPerformanceTests.swift::testTouchTimeEnglish
-D66	test	iOS/Tests/KeyboardPerformanceTests.swift::testVietnameseMidWordTouchFollowsTheSentence ; iOS/Tests/SuggestLMTests.swift::testNextKeysFollowTheSentence ; iOS/Tests/KeyboardPerformanceTests.swift::testTouchTimeVietnamese
-D67	test	iOS/MemoryTests/KeyboardMemoryTests.swift::testAClosedKeyboardLeavesNothingBehind ; iOS/MemoryTests/KeyboardMemoryTests.swift::testOpeningAgainAndAgainDoesNotGrow ; iOS/MemoryTests/KeyboardMemoryTests.swift::testALongSessionStaysUnder40MB
-D68	test	iOS/Tests/EmojiUsageTests.swift::testSameListAsApple ; iOS/Tests/EmojiUsageTests.swift::testSameListAsAppleAfterThousandsOfPicks ; iOS/Tests/EmojiUsageTests.swift::testKeyboardSavesPicksInItsOwnDefaults ; iOS/Tests/EmojiUsageTests.swift::testOldScoresCarryOver
-D70	none	rejected: the guard kept a keyboard with a dead link to the text field (removed in 1.0.6 (69))
-D71	test	iOS/Tests/LaunchLogTests.swift::testSummaryTellsHowEachProcessEnded ; iOS/Tests/LaunchLogTests.swift::testInterleavedProcessesKeepTheirOwnLines ; iOS/Tests/LaunchLogTests.swift::testAClockGoingBackDoesntReorderAProcess ; iOS/Tests/LaunchLogTests.swift::testAProcessWhoseStartWentOutStillCounts ; iOS/Tests/LaunchLogTests.swift::testAProcessFromAnotherBootIsGone ; iOS/Tests/LaunchLogTests.swift::testAClockSetBackKeepsAProcesssBatchesInOrder ; iOS/Tests/LaunchLogTests.swift::testAWriterWhoseFileWasTakenLosesNothing ; iOS/Tests/LaunchLogTests.swift::testLaunchLineIsReadable ; iOS/Tests/LaunchLogTests.swift::testWithoutTheAppGroupTheLinesWait ; iOS/Tests/LaunchLogTests.swift::testAnInterruptedMoveIsSentOnceLater ; iOS/Tests/LaunchLogTests.swift::testAnotherProcesssFileStaysWhileItRuns
-D72	open	the Nâng cao tab (Loại trừ + Bàn phím section) and the per-keyboard switch: Mac app-level (LightKeyCore.mm, MainView), needs a live Mac test
-D73	test	Windows/Tests/cases.tsv::excluded_app_keys_as_typed ; Windows/Tests/cases.tsv::excluded_app_hotkey_works ; Windows/Tests/cases.tsv::auto_switch_off_for_app ; Windows/Tests/cases.tsv::teencode_off_D53 ; Windows/Tests/cases.tsv::enter_sends_screen_en_D62 ; Windows/Tests/emoji_usage_test.cpp::same list as Apple after thousands of picks
-D74	test	Linux/Tests/cases-linux.tsv::excluded_app_keys_as_typed ; Linux/Tests/cases-linux.tsv::auto_switch_off_here ; Linux/Tests/emoji_usage_test.cpp::same list as Apple ; Linux/Tests/prefs_test.cpp::auto switch per app
-D75	test	Android/Tests/livetest.py::cases-android.tsv ; Android/Tests/paritytest.py::midword_follows_sentence_D65 ; Android/Tests/memtest.py::budget_heap_kb ; Android/app/src/test/kotlin/app/lightkey/ime/SuggestLMTests.kt::class SuggestLMTests ; Android/app/src/test/kotlin/app/lightkey/ime/EmojiUsageTests.kt::class EmojiUsageTests ; Android/app/src/test/kotlin/app/lightkey/ime/NudgesTests.kt::class NudgesTests
 D76	none	memory reduction via separate emoji process and lossless table compression (no typing behavior change; compressed tables exercised by existing engine tests)
